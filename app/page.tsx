@@ -36,6 +36,7 @@ export default async function Home() {
       <header className="-mx-4 rounded-b-3xl bg-orange-600 px-5 py-6 text-white">
         <h1 className="text-3xl font-black tracking-tight">OFFFOOD</h1>
         <p className="text-orange-100">Delivery local em Porto Velho - RO</p>
+        <a href="/lojista" className="text-sm underline">Sou lojista</a>
       </header>
       {lojas === null ? (
         <p className="py-16 text-center">Não foi possível carregar as lojas. Tente novamente em instantes.</p>
