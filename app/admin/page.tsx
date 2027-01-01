@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import Admin from "./admin";
-import { LogoCabecalho } from "../logo";
+import PainelAdmin from "./painel";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Administração | OFFFOOD", robots: { index: false } };
@@ -20,10 +19,5 @@ export default async function PaginaAdmin() {
   // O banco também confere a permissão em cada ação (RLS e RPCs).
   const { data: admin } = await supabase.rpc("sou_admin");
   if (admin !== true) notFound();
-  return (
-    <>
-      <div className="mt-3 flex justify-center"><LogoCabecalho /></div>
-      <Admin />
-    </>
-  );
+  return <PainelAdmin />;
 }
