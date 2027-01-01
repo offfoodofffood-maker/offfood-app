@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import Entrar from "./entrar";
 import Cadastro from "./cadastro";
 import Painel, { type MinhaLoja } from "./painel";
+import Abas from "./abas";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,9 @@ export default async function Lojista({ searchParams }: { searchParams: Promise<
     conteudo = error ? (
       <p className="py-16 text-center">Não foi possível carregar sua loja. Recarregue a página.</p>
     ) : loja ? (
-      <Painel loja={loja as MinhaLoja} />
+      <Abas lojaId={loja.id}>
+        <Painel loja={loja as MinhaLoja} />
+      </Abas>
     ) : (
       <Cadastro indicacao={ref ?? (user.user_metadata.ref as string | undefined)} />
     );
