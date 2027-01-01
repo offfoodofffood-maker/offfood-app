@@ -1,15 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Pedidos from "./pedidos";
 import Cardapio from "./cardapio";
 import Cofre from "./cofre";
+import Loja from "./loja";
 
-const ABAS = ["Início", "Pedidos", "Cardápio", "Cofre"];
+const ABAS = ["Início", "Pedidos", "Cardápio", "Cofre", "Entrega e créditos"];
 
 export default function Abas({ lojaId, children }: { lojaId: string; children: ReactNode }) {
   const [aba, setAba] = useState("Início");
   const [novos, setNovos] = useState(0);
+  // Volta do Mercado Pago direto para a aba de conexão.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("mp")) setAba("Entrega e créditos");
+  }, []);
   return (
     <>
       <nav className="mb-4 flex gap-2 overflow-x-auto">
@@ -25,6 +30,7 @@ export default function Abas({ lojaId, children }: { lojaId: string; children: R
       <div hidden={aba !== "Pedidos"}><Pedidos lojaId={lojaId} aoContar={setNovos} /></div>
       {aba === "Cardápio" && <Cardapio lojaId={lojaId} />}
       {aba === "Cofre" && <Cofre lojaId={lojaId} />}
+      {aba === "Entrega e créditos" && <Loja lojaId={lojaId} />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Opcional = { id: string; nome: string; preco: number };
@@ -11,13 +11,35 @@ const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curr
 const unitario = (i: Item) => Number(i.produto.preco) + i.opcionais.reduce((s, o) => s + Number(o.preco), 0);
 const campo = "w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 outline-orange-500";
 
-export default function Cardapio({ lojaId, produtos }: { lojaId: string; produtos: Produto[] }) {
+type Props = { lojaId: string; produtos: Produto[]; taxa: number; tempo: number | null; pixOnline: boolean };
+type Pix = { pedido: string; codigo: string; imagem: string };
+
+export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline }: Props) {
+  const [forma, setForma] = useState("entrega");
+  const [pix, setPix] = useState<Pix>();
+  const [situacao, setSituacao] = useState<{ pago: boolean; status: string }>();
+  const [copiado, setCopiado] = useState(false);
   const [marcados, setMarcados] = useState<string[]>([]);
   const [itens, setItens] = useState<Item[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [pedido, setPedido] = useState("");
-  const total = itens.reduce((s, i) => s + unitario(i) * i.quantidade, 0);
+  const subtotal = itens.reduce((s, i) => s + unitario(i) * i.quantidade, 0);
+  const total = subtotal + taxa; // o valor cobrado é recalculado no banco
+
+  // Acompanha o pagamento do Pix.
+  useEffect(() => {
+    if (!pix || situacao?.pago) return;
+    const timer = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/pedidos/pix?pedido=${pix.pedido}`, { cache: "no-store" });
+        if (r.ok) setSituacao(await r.json());
+      } catch {
+        // tenta de novo no próximo ciclo
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [pix, situacao?.pago]);
 
   function adicionar(produto: Produto) {
     const opcionais = produto.opcionais.filter((o) => marcados.includes(o.id));
@@ -45,6 +67,32 @@ export default function Cardapio({ lojaId, produtos }: { lojaId: string; produto
     const f = new FormData(e.currentTarget);
     setEnviando(true);
     setErro("");
+    if (forma === "pix") {
+      try {
+        const r = await fetch("/api/pedidos/pix", {
+          method: "POST",
+          body: JSON.stringify({
+            loja: lojaId,
+            itens: itens.map((i) => ({ produto_id: i.produto.id, quantidade: i.quantidade, opcionais: i.opcionais.map((o) => o.id) })),
+            nome: f.get("nome"),
+            whatsapp: String(f.get("whatsapp")).replace(/\D/g, ""),
+            endereco: f.get("endereco"),
+            email: f.get("email"),
+          }),
+        });
+        const d = await r.json();
+        if (r.ok) {
+          setPix(d);
+          setSituacao(undefined);
+          setCopiado(false);
+          setItens([]);
+        } else setErro(d.erro);
+      } catch {
+        setErro("Não foi possível gerar o Pix. Tente novamente.");
+      }
+      setEnviando(false);
+      return;
+    }
     const { data, error } = await createClient().rpc("criar_pedido_atomico", {
       p_loja: lojaId,
       p_itens: itens.map((i) => ({
@@ -102,6 +150,28 @@ export default function Cardapio({ lojaId, produtos }: { lojaId: string; produto
         </p>
       )}
 
+      {pix && (
+        <section role="status" className="mt-6 space-y-3 rounded-2xl border border-green-700 bg-white p-4 text-center">
+          {situacao?.pago ? (
+            <p className="font-semibold text-green-900">
+              Pagamento recebido! Pedido <strong>{pix.pedido.slice(0, 8)}</strong>
+              {situacao.status === "pendente" ? ". Aguarde a loja aceitar." : situacao.status === "cancelado" ? " foi recusado. Fale com a loja para receber o valor de volta." : " confirmado."}
+            </p>
+          ) : (
+            <>
+              <p className="font-semibold">Pague com Pix para confirmar o pedido {pix.pedido.slice(0, 8)}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`data:image/png;base64,${pix.imagem}`} alt="QR Code Pix" className="mx-auto w-56" />
+              <textarea readOnly value={pix.codigo} aria-label="Pix copia e cola" rows={3} className={`${campo} break-all text-xs`} />
+              <button type="button" onClick={() => navigator.clipboard.writeText(pix.codigo).then(() => setCopiado(true))} className="w-full rounded-full bg-green-700 py-3 font-bold text-white">
+                {copiado ? "Código copiado" : "Copiar código Pix"}
+              </button>
+              <p className="text-sm text-neutral-500">O código vale por 1 hora. Mantenha esta página aberta até a confirmação.</p>
+            </>
+          )}
+        </section>
+      )}
+
       {itens.length > 0 && (
         <section id="carrinho" className="mt-8">
           <h2 className="text-xl font-bold">Seu carrinho</h2>
@@ -121,12 +191,32 @@ export default function Cardapio({ lojaId, produtos }: { lojaId: string; produto
               </li>
             ))}
           </ul>
+          <dl className="mt-3 space-y-1 border-t border-neutral-200 pt-3 text-sm">
+            <div className="flex justify-between"><dt>Subtotal</dt><dd>{reais(subtotal)}</dd></div>
+            <div className="flex justify-between"><dt>Taxa de entrega</dt><dd>{taxa > 0 ? reais(taxa) : "Grátis"}</dd></div>
+            {tempo && <div className="flex justify-between"><dt>Tempo estimado</dt><dd>{tempo} min</dd></div>}
+            <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd>{reais(total)}</dd></div>
+          </dl>
           <form onSubmit={enviar} className="mt-3 space-y-3">
             <input name="nome" required minLength={2} placeholder="Seu nome" aria-label="Seu nome" className={campo} />
             <input name="whatsapp" required type="tel" minLength={10} placeholder="WhatsApp com DDD" aria-label="WhatsApp com DDD" className={campo} />
             <input name="endereco" required minLength={5} placeholder="Endereço completo e bairro" aria-label="Endereço completo e bairro" className={campo} />
+            {pixOnline && (
+              <fieldset className="space-y-2 text-sm">
+                <legend className="font-semibold">Forma de pagamento</legend>
+                {[["entrega", "Pagar na entrega"], ["pix", "Pix agora, direto para a loja"]].map(([valor, texto]) => (
+                  <label key={valor} className="flex items-center gap-2">
+                    <input type="radio" name="forma" checked={forma === valor} onChange={() => setForma(valor)} className="size-5 accent-orange-600" />
+                    {texto}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {forma === "pix" && (
+              <input name="email" type="email" required placeholder="Seu e-mail (exigido pelo Mercado Pago)" aria-label="Seu e-mail" className={campo} />
+            )}
             <p className="text-sm text-neutral-500">
-              Pagamento na entrega. Seus dados são enviados à loja para atender este pedido.
+              {forma === "entrega" && "Pagamento na entrega. "}Seus dados são enviados à loja para atender este pedido.
             </p>
             {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
             <button disabled={enviando} className="w-full rounded-full bg-green-700 py-3 font-bold text-white disabled:opacity-60">

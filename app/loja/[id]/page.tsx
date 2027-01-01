@@ -10,7 +10,7 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const { data: loja } = await supabase
     .from("vitrine_lojas_ativas")
-    .select("id, nome, segmento, bairro")
+    .select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, pix_online")
     .eq("id", id)
     .maybeSingle();
   if (!loja) notFound();
@@ -29,11 +29,23 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
         <Link href="/" className="text-sm text-orange-100">← Voltar às lojas</Link>
         <h1 className="text-2xl font-black">{loja.nome}</h1>
         <p className="text-orange-100">{[loja.segmento, loja.bairro].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm text-orange-100">
+          {Number(loja.taxa_entrega) > 0
+            ? `Entrega ${Number(loja.taxa_entrega).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+            : "Entrega grátis"}
+          {loja.tempo_estimado_min ? ` · cerca de ${loja.tempo_estimado_min} min` : ""}
+        </p>
       </header>
       {error ? (
         <p className="py-16 text-center">Não foi possível carregar o cardápio. Tente novamente.</p>
       ) : (
-        <Cardapio lojaId={id} produtos={(produtos ?? []) as unknown as Produto[]} />
+        <Cardapio
+          lojaId={id}
+          taxa={Number(loja.taxa_entrega)}
+          tempo={loja.tempo_estimado_min}
+          pixOnline={loja.pix_online}
+          produtos={(produtos ?? []) as unknown as Produto[]}
+        />
       )}
     </main>
   );

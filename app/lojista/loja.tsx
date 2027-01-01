@@ -1,0 +1,102 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import ContaMercadoPago from "./conta-mp";
+
+const cartao = "space-y-3 rounded-2xl border border-neutral-200 bg-white p-4";
+const campo = "w-full rounded-xl border border-neutral-200 px-3 py-2";
+
+export default function Loja({ lojaId }: { lojaId: string }) {
+  const router = useRouter();
+  const [entrega, setEntrega] = useState<{ taxa_entrega: number; tempo_estimado_min: number | null }>();
+  const [pix, setPix] = useState<{ compra: string; codigo: string; imagem: string }>();
+  const [msgEntrega, setMsgEntrega] = useState("");
+  const [msg, setMsg] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    createClient().from("lojas").select("taxa_entrega, tempo_estimado_min").eq("id", lojaId).single()
+      .then(({ data }) => data && setEntrega(data));
+  }, [lojaId]);
+
+  // Acompanha a confirmação do Pix.
+  useEffect(() => {
+    if (!pix) return;
+    const timer = setInterval(async () => {
+      const { data } = await createClient().from("compras_creditos").select("status").eq("id", pix.compra).single();
+      if (data?.status !== "paga") return;
+      setPix(undefined);
+      setMsg("Pagamento confirmado. Créditos adicionados.");
+      router.refresh();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [pix, router]);
+
+  async function salvar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const { error } = await createClient().from("lojas").update({
+      taxa_entrega: Number(f.get("taxa")),
+      tempo_estimado_min: Number(f.get("tempo")) || null,
+    }).eq("id", lojaId);
+    setMsgEntrega(error ? "Não foi possível salvar." : "Entrega atualizada.");
+  }
+
+  async function comprar(quantidade: number) {
+    setOcupado(true);
+    setMsg("");
+    try {
+      const r = await fetch("/api/mercadopago/creditos", { method: "POST", body: JSON.stringify({ quantidade }) });
+      const d = await r.json();
+      if (r.ok) setPix(d);
+      else setMsg(d.erro);
+    } catch {
+      setMsg("Não foi possível gerar o Pix.");
+    }
+    setOcupado(false);
+  }
+
+  return (
+    <section className="space-y-3">
+      {entrega && (
+        <form onSubmit={salvar} className={cartao}>
+          <h2 className="font-bold">Entrega</h2>
+          <label className="block text-sm">Taxa em R$ (0 = grátis)
+            <input name="taxa" type="number" min="0" max="200" step="0.01" required defaultValue={entrega.taxa_entrega} className={campo} />
+          </label>
+          <label className="block text-sm">Tempo estimado em minutos
+            <input name="tempo" type="number" min="5" max="240" defaultValue={entrega.tempo_estimado_min ?? ""} className={campo} />
+          </label>
+          <button className="w-full rounded-full bg-orange-600 py-2 font-bold text-white">Salvar entrega</button>
+          {msgEntrega && <p role="status" className="text-sm">{msgEntrega}</p>}
+        </form>
+      )}
+
+      <ContaMercadoPago />
+
+      <div className={cartao}>
+        <h2 className="font-bold">Comprar créditos</h2>
+        <div className="grid grid-cols-2 gap-2">
+          {[10, 25, 50, 100].map((q) => (
+            <button key={q} type="button" disabled={ocupado} onClick={() => comprar(q)} className="rounded-xl border border-orange-600 py-3 font-semibold disabled:opacity-50">
+              {q} créditos<br /><span className="text-sm">R$ {q * 2},00</span>
+            </button>
+          ))}
+        </div>
+        {pix && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`data:image/png;base64,${pix.imagem}`} alt="QR Code Pix" className="mx-auto w-56" />
+            <textarea readOnly value={pix.codigo} aria-label="Pix copia e cola" rows={3} className={`${campo} break-all text-xs`} />
+            <button type="button" onClick={() => navigator.clipboard.writeText(pix.codigo).then(() => setMsg("Código Pix copiado."))} className="w-full rounded-full bg-green-700 py-2 font-bold text-white">
+              Copiar código Pix
+            </button>
+          </>
+        )}
+        {msg && <p role="status" className="text-sm">{msg}</p>}
+      </div>
+    </section>
+  );
+}

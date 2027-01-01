@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Pedido = {
   id: string; cliente_nome: string; cliente_whatsapp: string; endereco: string; pagamento: string;
-  status: string; total: number; criado_em: string; confirmado_em: string | null;
+  status: string; total: number; criado_em: string; confirmado_em: string | null; pago_em: string | null;
   pedido_itens: { nome: string; quantidade: number; opcionais: { nome: string }[] }[];
   trotes: { status: string } | { status: string }[] | null;
 };
@@ -36,7 +36,8 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
       .order("criado_em", { ascending: false })
       .limit(50);
     if (error) return setErro("Não foi possível atualizar os pedidos.");
-    const lista = data as unknown as Pedido[];
+    // Pedido Pix só aparece para a loja depois de pago.
+    const lista = (data as unknown as Pedido[]).filter((p) => p.pagamento !== "pix" || p.pago_em);
     setPedidos(lista);
     aoContar(lista.filter((p) => p.status === "pendente").length);
   }, [lojaId, aoContar]);
@@ -65,6 +66,11 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
     await carregar();
     router.refresh(); // atualiza o saldo no Início
     setOcupado(false);
+  }
+
+  function recusar(p: Pedido) {
+    if (p.pago_em && !window.confirm("Este pedido já foi pago. Se recusar, você precisa devolver o valor pelo app do Mercado Pago. Recusar?")) return;
+    chamar("atualizar_status_pedido", { p_pedido: p.id, p_status: "cancelado" });
   }
 
   function reportar(id: string) {
@@ -100,15 +106,20 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
               ))}
             </ul>
             <p className="text-sm">{p.cliente_nome} · {p.endereco}</p>
+            {p.pago_em && (
+              <p className="text-sm font-semibold text-green-800">
+                Pago via Pix{p.status === "cancelado" ? " · pedido recusado: devolva o valor" : p.status === "pendente" ? " · aceite o pedido (é preciso ter créditos)" : ""}
+              </p>
+            )}
             <a className="text-sm underline" target="_blank" rel="noreferrer" href={`https://wa.me/55${p.cliente_whatsapp.replace(/^55(?=\d{10,11}$)/, "")}`}>
               WhatsApp do cliente
             </a>
             <div className="mt-3 flex flex-wrap gap-2">
-              {p.status === "pendente" && p.pagamento === "entrega" && (
+              {p.status === "pendente" && (p.pagamento === "entrega" || p.pago_em) && (
                 <button disabled={ocupado} onClick={() => chamar("confirmar_pedido", { p_pedido: p.id })} className={`${botao} bg-green-700 text-white`}>Aceitar</button>
               )}
               {p.status === "pendente" && (
-                <button disabled={ocupado} onClick={() => chamar("atualizar_status_pedido", { p_pedido: p.id, p_status: "cancelado" })} className={`${botao} border`}>Recusar</button>
+                <button disabled={ocupado} onClick={() => recusar(p)} className={`${botao} border`}>Recusar</button>
               )}
               {proximo && (
                 <button disabled={ocupado} onClick={() => chamar("atualizar_status_pedido", { p_pedido: p.id, p_status: proximo[0] })} className={`${botao} bg-orange-600 text-white`}>{proximo[1]}</button>
