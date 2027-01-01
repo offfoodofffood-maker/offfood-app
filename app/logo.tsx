@@ -13,8 +13,8 @@ function Recorte({ area, className }: { area: string; className: string }) {
 export function LogoCabecalho() {
   return (
     <span role="img" aria-label="OffFood" className="flex shrink-0 items-center gap-1.5">
-      <Recorte area="329 150 366 506" className="h-12 sm:h-14" />
-      <Recorte area="219 706 586 115" className="h-5 sm:h-7" />
+      <Recorte area="329 150 366 506" className="h-12 object-contain sm:h-14" />
+      <Recorte area="219 706 586 115" className="h-6 object-contain sm:h-7" />
     </span>
   );
 }
@@ -23,7 +23,7 @@ export function LogoCabecalho() {
 export function LogoCompleta() {
   return (
     <span role="img" aria-label="OffFood" className="flex justify-center">
-      <Recorte area="219 150 586 671" className="h-24 sm:h-28" />
+      <Recorte area="219 150 586 671" className="h-24 object-contain" />
     </span>
   );
 }
