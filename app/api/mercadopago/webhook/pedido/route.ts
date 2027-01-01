@@ -8,7 +8,8 @@ export async function POST(request: Request) {
   const url = new URL(request.url);
   const pedido = url.searchParams.get("pedido") ?? "";
   const pagamento = url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "";
-  if (!/^[0-9a-f-]{36}$/i.test(pedido) || !/^\d+$/.test(pagamento)) return new NextResponse(null, { status: 200 });
+  const tipo = url.searchParams.get("type") ?? url.searchParams.get("topic") ?? "payment";
+  if (tipo !== "payment" || !/^[0-9a-f-]{36}$/i.test(pedido) || !/^\d+$/.test(pagamento)) return new NextResponse(null, { status: 200 });
   try {
     await conciliarPedido(pedido, pagamento);
     return new NextResponse(null, { status: 200 });

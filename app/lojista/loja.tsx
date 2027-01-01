@@ -10,14 +10,14 @@ const campo = "w-full rounded-xl border border-neutral-200 px-3 py-2";
 
 export default function Loja({ lojaId }: { lojaId: string }) {
   const router = useRouter();
-  const [entrega, setEntrega] = useState<{ taxa_entrega: number; tempo_estimado_min: number | null }>();
+  const [entrega, setEntrega] = useState<{ taxa_entrega: number; tempo_estimado_min: number | null; entregador_proprio: boolean }>();
   const [pix, setPix] = useState<{ compra: string; codigo: string; imagem: string }>();
   const [msgEntrega, setMsgEntrega] = useState("");
   const [msg, setMsg] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
-    createClient().from("lojas").select("taxa_entrega, tempo_estimado_min").eq("id", lojaId).single()
+    createClient().from("lojas").select("taxa_entrega, tempo_estimado_min, entregador_proprio").eq("id", lojaId).single()
       .then(({ data }) => data && setEntrega(data));
   }, [lojaId]);
 
@@ -40,6 +40,7 @@ export default function Loja({ lojaId }: { lojaId: string }) {
     const { error } = await createClient().from("lojas").update({
       taxa_entrega: Number(f.get("taxa")),
       tempo_estimado_min: Number(f.get("tempo")) || null,
+      entregador_proprio: f.get("entregador") === "proprio",
     }).eq("id", lojaId);
     setMsgEntrega(error ? "Não foi possível salvar." : "Entrega atualizada.");
   }
@@ -69,6 +70,18 @@ export default function Loja({ lojaId }: { lojaId: string }) {
           <label className="block text-sm">Tempo estimado em minutos
             <input name="tempo" type="number" min="5" max="240" defaultValue={entrega.tempo_estimado_min ?? ""} className={campo} />
           </label>
+          <fieldset className="space-y-2 text-sm">
+            <legend className="font-semibold">Quem faz a entrega?</legend>
+            <label className="flex gap-2">
+              <input type="radio" name="entregador" value="proprio" defaultChecked={entrega.entregador_proprio} className="size-5 shrink-0 accent-orange-600" />
+              Tenho entregador próprio (aceitar pagamento na entrega: dinheiro/maquininha)
+            </label>
+            <label className="flex gap-2">
+              <input type="radio" name="entregador" value="terceirizado" defaultChecked={!entrega.entregador_proprio} className="size-5 shrink-0 accent-orange-600" />
+              Uso entregador terceirizado (apenas pagamento online antecipado)
+            </label>
+            <p className="text-neutral-500">Com entregador terceirizado, conecte o Mercado Pago abaixo. Sem a conexão, os clientes não conseguem fazer pedidos.</p>
+          </fieldset>
           <button className="w-full rounded-full bg-orange-600 py-2 font-bold text-white">Salvar entrega</button>
           {msgEntrega && <p role="status" className="text-sm">{msgEntrega}</p>}
         </form>

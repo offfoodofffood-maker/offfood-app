@@ -17,7 +17,7 @@ export default function ContaMercadoPago() {
   }, []);
 
   async function desconectar() {
-    if (!window.confirm("Desconectar? Os clientes deixam de ver a opção de Pix, e Pix ainda não pagos não serão confirmados.")) return;
+    if (!window.confirm("Desconectar? Os clientes deixam de ver Pix e cartão, e pagamentos pendentes não serão confirmados.")) return;
     const r = await fetch("/api/mercadopago/oauth", { method: "DELETE" });
     if (!r.ok) return setMsg("Não foi possível desconectar.");
     setConta({ configurado: true, conectado: false });
@@ -26,9 +26,9 @@ export default function ContaMercadoPago() {
 
   return (
     <div className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4">
-      <h2 className="font-bold">Receber por Pix</h2>
+      <h2 className="font-bold">Receber online (Pix e cartão)</h2>
       <p className="text-sm text-neutral-500">
-        O dinheiro vai direto para a sua conta Mercado Pago, sem comissão da OFFFOOD. A tarifa do Mercado Pago pode se aplicar, e sua conta precisa ter uma chave Pix.
+        O dinheiro vai direto para a sua conta Mercado Pago, sem comissão da OFFFOOD. A tarifa do Mercado Pago pode se aplicar, e para o Pix sua conta precisa ter uma chave cadastrada.
       </p>
       {conta && !conta.configurado && <p className="text-sm">Esta função ainda não está disponível.</p>}
       {conta?.configurado && !conta.conectado && (
@@ -39,7 +39,7 @@ export default function ContaMercadoPago() {
       )}
       {conta?.conectado && (
         <>
-          <p className="text-sm font-semibold text-green-800">Conta conectada. Pix online ativo.</p>
+          <p className="text-sm font-semibold text-green-800">Conta conectada. Pix e cartão online ativos.</p>
           <button type="button" onClick={desconectar} className="text-sm underline">Desconectar</button>
         </>
       )}

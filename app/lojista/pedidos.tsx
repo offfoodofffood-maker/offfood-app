@@ -36,8 +36,8 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
       .order("criado_em", { ascending: false })
       .limit(50);
     if (error) return setErro("Não foi possível atualizar os pedidos.");
-    // Pedido Pix só aparece para a loja depois de pago.
-    const lista = (data as unknown as Pedido[]).filter((p) => p.pagamento !== "pix" || p.pago_em);
+    // Pedido online (Pix ou cartão) só aparece para a loja depois de pago.
+    const lista = (data as unknown as Pedido[]).filter((p) => p.pagamento === "entrega" || p.pago_em);
     setPedidos(lista);
     aoContar(lista.filter((p) => p.status === "pendente").length);
   }, [lojaId, aoContar]);
@@ -108,7 +108,7 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
             <p className="text-sm">{p.cliente_nome} · {p.endereco}</p>
             {p.pago_em && (
               <p className="text-sm font-semibold text-green-800">
-                Pago via Pix{p.status === "cancelado" ? " · pedido recusado: devolva o valor" : p.status === "pendente" ? " · aceite o pedido (é preciso ter créditos)" : ""}
+                Pago online ({p.pagamento === "cartao" ? "cartão" : "Pix"}){p.status === "cancelado" ? " · pedido recusado: devolva o valor" : p.status === "pendente" ? " · aceite o pedido (é preciso ter créditos)" : ""}
               </p>
             )}
             <a className="text-sm underline" target="_blank" rel="noreferrer" href={`https://wa.me/55${p.cliente_whatsapp.replace(/^55(?=\d{10,11}$)/, "")}`}>

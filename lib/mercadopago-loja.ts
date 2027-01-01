@@ -64,16 +64,26 @@ export async function conciliarPedido(pedidoId: string, pagamentoId?: string) {
     .eq("id", pedidoId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!pedido || pedido.pagamento !== "pix") return null;
+  if (!pedido || pedido.pagamento === "entrega") return null;
 
   let pago = Boolean(pedido.pago_em);
-  const id = pedido.mp_payment_id ?? pagamentoId;
-  if (!pago && id) {
+  let id = pedido.mp_payment_id ?? pagamentoId;
+  // No cartão o pagamento só existe depois do checkout: sem a notificação, busca pelo pedido.
+  if (!pago && (id || pedido.pagamento === "cartao")) {
     const token = await tokenDaLoja(pedido.loja_id);
     if (!token) throw new Error("Loja sem conta conectada.");
-    const r = await mp(`/v1/payments/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!r.ok && r.status !== 404) throw new Error("Falha ao consultar o pagamento.");
-    const p = r.ok ? await r.json() : null;
+    const auth = { headers: { Authorization: `Bearer ${token}` } };
+    let p = null;
+    if (id) {
+      const r = await mp(`/v1/payments/${id}`, auth);
+      if (!r.ok && r.status !== 404) throw new Error("Falha ao consultar o pagamento.");
+      p = r.ok ? await r.json() : null;
+    } else {
+      const r = await mp(`/v1/payments/search?external_reference=${pedido.id}&status=approved`, auth);
+      if (!r.ok) throw new Error("Falha ao consultar o pagamento.");
+      p = (await r.json()).results?.[0] ?? null;
+      id = p?.id;
+    }
     pago = p?.status === "approved" && p.external_reference === pedido.id && Number(p.transaction_amount) >= Number(pedido.total);
     if (pago) {
       const { error: erro } = await admin

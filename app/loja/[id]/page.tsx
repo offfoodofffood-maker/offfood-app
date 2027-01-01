@@ -10,7 +10,7 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const { data: loja } = await supabase
     .from("vitrine_lojas_ativas")
-    .select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, pix_online")
+    .select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, pix_online, entregador_proprio")
     .eq("id", id)
     .maybeSingle();
   if (!loja) notFound();
@@ -44,6 +44,7 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
           taxa={Number(loja.taxa_entrega)}
           tempo={loja.tempo_estimado_min}
           pixOnline={loja.pix_online}
+          entregadorProprio={loja.entregador_proprio}
           produtos={(produtos ?? []) as unknown as Produto[]}
         />
       )}

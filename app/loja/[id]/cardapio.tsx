@@ -11,11 +11,15 @@ const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curr
 const unitario = (i: Item) => Number(i.produto.preco) + i.opcionais.reduce((s, o) => s + Number(o.preco), 0);
 const campo = "w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 outline-orange-500";
 
-type Props = { lojaId: string; produtos: Produto[]; taxa: number; tempo: number | null; pixOnline: boolean };
+type Props = { lojaId: string; produtos: Produto[]; taxa: number; tempo: number | null; pixOnline: boolean; entregadorProprio: boolean };
 type Pix = { pedido: string; codigo: string; imagem: string };
 
-export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline }: Props) {
-  const [forma, setForma] = useState("entrega");
+export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, entregadorProprio }: Props) {
+  const formas = [
+    ...(entregadorProprio ? [["entrega", "Pagar na entrega (dinheiro ou maquininha)"]] : []),
+    ...(pixOnline ? [["pix", "Pix Online"], ["cartao", "Cartão de Crédito Online"]] : []),
+  ];
+  const [forma, setForma] = useState(entregadorProprio ? "entrega" : "pix");
   const [pix, setPix] = useState<Pix>();
   const [situacao, setSituacao] = useState<{ pago: boolean; status: string }>();
   const [copiado, setCopiado] = useState(false);
@@ -67,12 +71,13 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline }: P
     const f = new FormData(e.currentTarget);
     setEnviando(true);
     setErro("");
-    if (forma === "pix") {
+    if (forma !== "entrega") {
       try {
         const r = await fetch("/api/pedidos/pix", {
           method: "POST",
           body: JSON.stringify({
             loja: lojaId,
+            forma,
             itens: itens.map((i) => ({ produto_id: i.produto.id, quantidade: i.quantidade, opcionais: i.opcionais.map((o) => o.id) })),
             nome: f.get("nome"),
             whatsapp: String(f.get("whatsapp")).replace(/\D/g, ""),
@@ -81,6 +86,10 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline }: P
           }),
         });
         const d = await r.json();
+        if (r.ok && d.url) {
+          window.location.assign(d.url); // checkout do Mercado Pago
+          return;
+        }
         if (r.ok) {
           setPix(d);
           setSituacao(undefined);
@@ -88,7 +97,7 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline }: P
           setItens([]);
         } else setErro(d.erro);
       } catch {
-        setErro("Não foi possível gerar o Pix. Tente novamente.");
+        setErro("Não foi possível iniciar o pagamento. Tente novamente.");
       }
       setEnviando(false);
       return;
@@ -201,16 +210,18 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline }: P
             <input name="nome" required minLength={2} placeholder="Seu nome" aria-label="Seu nome" className={campo} />
             <input name="whatsapp" required type="tel" minLength={10} placeholder="WhatsApp com DDD" aria-label="WhatsApp com DDD" className={campo} />
             <input name="endereco" required minLength={5} placeholder="Endereço completo e bairro" aria-label="Endereço completo e bairro" className={campo} />
-            {pixOnline && (
+            {formas.length > 0 ? (
               <fieldset className="space-y-2 text-sm">
                 <legend className="font-semibold">Forma de pagamento</legend>
-                {[["entrega", "Pagar na entrega"], ["pix", "Pix agora, direto para a loja"]].map(([valor, texto]) => (
+                {formas.map(([valor, texto]) => (
                   <label key={valor} className="flex items-center gap-2">
                     <input type="radio" name="forma" checked={forma === valor} onChange={() => setForma(valor)} className="size-5 accent-orange-600" />
                     {texto}
                   </label>
                 ))}
               </fieldset>
+            ) : (
+              <p className="text-sm text-red-700">Esta loja não está recebendo pedidos agora.</p>
             )}
             {forma === "pix" && (
               <input name="email" type="email" required placeholder="Seu e-mail (exigido pelo Mercado Pago)" aria-label="Seu e-mail" className={campo} />
@@ -219,8 +230,8 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline }: P
               {forma === "entrega" && "Pagamento na entrega. "}Seus dados são enviados à loja para atender este pedido.
             </p>
             {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
-            <button disabled={enviando} className="w-full rounded-full bg-green-700 py-3 font-bold text-white disabled:opacity-60">
-              {enviando ? "Enviando..." : `Enviar pedido · ${reais(total)}`}
+            <button disabled={enviando || formas.length === 0} className="w-full rounded-full bg-green-700 py-3 font-bold text-white disabled:opacity-60">
+              {enviando ? "Enviando..." : `${forma === "cartao" ? "Pagar com cartão" : "Enviar pedido"} · ${reais(total)}`}
             </button>
           </form>
         </section>
