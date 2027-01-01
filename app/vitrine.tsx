@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { SEGMENTOS } from "@/lib/segmentos";
 
 export type Loja = {
@@ -69,7 +70,7 @@ export default function Vitrine({ lojas, demo }: { lojas: Loja[]; demo: boolean 
       ) : (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {visiveis.map((l) => (
-            <li key={l.id} className="flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+            <li key={l.id} className="relative flex items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
               <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-orange-100 text-2xl">
                 {SEGMENTOS.find((s) => limpar(s.nome) === limpar(l.segmento))?.icone ?? "🏪"}
               </span>
@@ -80,6 +81,7 @@ export default function Vitrine({ lojas, demo }: { lojas: Loja[]; demo: boolean 
                 </p>
                 {demo && <span className="text-xs font-semibold text-amber-700">EXEMPLO</span>}
               </div>
+              {!demo && <Link href={`/loja/${l.id}`} aria-label={`Ver cardápio de ${l.nome}`} className="absolute inset-0 rounded-2xl" />}
             </li>
           ))}
         </ul>
