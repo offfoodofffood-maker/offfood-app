@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SEGMENTOS } from "@/lib/segmentos";
+import { LogoCabecalho } from "./logo";
 
 export type Loja = {
   id: string; nome: string; segmento: string; bairro: string | null; produtos: string[];
@@ -32,9 +33,8 @@ export default function Vitrine({ lojas, demo, erro }: { lojas: Loja[]; demo: bo
 
   return (
     <>
-      <header className="flex items-center gap-3 py-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo-offfood.png" alt="OffFood" className="h-12 w-auto" />
+      <header className="flex items-center gap-3 py-2">
+        <LogoCabecalho />
         <label className="min-w-0 flex-1 text-xs text-neutral-500">
           Entregar em Porto Velho
           <input

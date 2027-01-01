@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogoCompleta } from "../logo";
 import { createClient } from "@/lib/supabase/server";
 import Entrar from "./entrar";
 import Cadastro from "./cadastro";
@@ -34,8 +35,7 @@ export default async function Lojista({ searchParams }: { searchParams: Promise<
     <main className="mx-auto max-w-md px-4 pb-10">
       <header className="-mx-4 mb-6 border-b-4 border-ouro px-5 py-4">
         <Link href="/" className="text-sm text-neutral-500">← Vitrine</Link>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo-offfood.png" alt="OffFood" className="mx-auto h-20 w-auto" />
+        <div className="mt-2"><LogoCompleta /></div>
         <h1 className="text-center text-xl font-black">Painel do Lojista</h1>
         <p className="text-center text-sm text-neutral-500">0% de comissão sobre suas vendas</p>
       </header>
