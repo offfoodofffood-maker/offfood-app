@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 type Pedido = {
   id: string; cliente_nome: string; cliente_whatsapp: string; endereco: string; pagamento: string;
   status: string; total: number; criado_em: string; confirmado_em: string | null; pago_em: string | null;
-  pedido_itens: { nome: string; quantidade: number; opcionais: { nome: string }[] }[];
+  pedido_itens: { nome: string; quantidade: number; opcionais: { nome: string }[]; observacao: string | null }[];
   trotes: { status: string } | { status: string }[] | null;
 };
 
@@ -31,7 +31,7 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
   const carregar = useCallback(async () => {
     const { data, error } = await createClient()
       .from("pedidos")
-      .select("*, pedido_itens(nome, quantidade, opcionais), trotes(status)")
+      .select("*, pedido_itens(nome, quantidade, opcionais, observacao), trotes(status)")
       .eq("loja_id", lojaId)
       .order("criado_em", { ascending: false })
       .limit(50);
@@ -100,6 +100,7 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
             <ul className="my-2 text-sm">
               {p.pedido_itens.map((i, n) => (
                 <li key={n}>
+                  {i.observacao && <em className="block">Obs.: {i.observacao}</em>}
                   {i.quantidade}× {i.nome}
                   {i.opcionais.length > 0 && ` (+ ${i.opcionais.map((o) => o.nome).join(", ")})`}
                 </li>

@@ -1,1 +1,20 @@
 @import "tailwindcss";
+
+/* Marca OffFood. Os tons "orange" já usados nas telas passam a ser o vermelho da marca. */
+@theme {
+  --color-marca: #ea1d2c;
+  --color-ouro: #ffb800;
+  --color-beneficio: #22c55e;
+  --color-orange-50: #fef2f3;
+  --color-orange-100: #fde3e5;
+  --color-orange-500: #ea1d2c;
+  --color-orange-600: #ea1d2c;
+  --color-orange-700: #c4121f;
+  --color-orange-900: #7a0d15;
+  --color-neutral-900: #18181b;
+}
+
+body {
+  background: #fff;
+  color: #18181b;
+}

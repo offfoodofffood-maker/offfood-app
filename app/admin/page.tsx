@@ -19,5 +19,11 @@ export default async function PaginaAdmin() {
   // O banco também confere a permissão em cada ação (RLS e RPCs).
   const { data: admin } = await supabase.rpc("sou_admin");
   if (admin !== true) notFound();
-  return <Admin />;
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo-offfood.png" alt="OffFood" className="mx-auto mt-4 h-16 w-auto" />
+      <Admin />
+    </>
+  );
 }

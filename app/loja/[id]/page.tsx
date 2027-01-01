@@ -25,16 +25,26 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
 
   return (
     <main className="mx-auto max-w-2xl px-4 pb-10">
-      <header className="-mx-4 rounded-b-3xl bg-orange-600 px-5 py-5 text-white">
-        <Link href="/" className="text-sm text-orange-100">← Voltar às lojas</Link>
-        <h1 className="text-2xl font-black">{loja.nome}</h1>
-        <p className="text-orange-100">{[loja.segmento, loja.bairro].filter(Boolean).join(" · ")}</p>
-        <p className="text-sm text-orange-100">
-          {Number(loja.taxa_entrega) > 0
-            ? `Entrega ${Number(loja.taxa_entrega).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
-            : "Entrega grátis"}
-          {loja.tempo_estimado_min ? ` · cerca de ${loja.tempo_estimado_min} min` : ""}
-        </p>
+      <header className="-mx-4">
+        <div className="h-28 border-b-4 border-ouro bg-marca px-4 pt-3">
+          <Link href="/" className="rounded-full bg-white px-3 py-1 text-sm font-semibold">← Lojas</Link>
+        </div>
+        <div className="px-4">
+          <span className="-mt-10 grid size-20 place-items-center rounded-2xl border-4 border-white bg-neutral-100 text-3xl font-black text-marca">
+            {loja.nome.charAt(0).toUpperCase()}
+          </span>
+          <h1 className="mt-2 text-2xl font-black">{loja.nome}</h1>
+          <p className="text-sm text-neutral-500">{[loja.segmento, loja.bairro].filter(Boolean).join(" · ")}</p>
+          <p className="mt-2 flex flex-wrap gap-2 text-xs font-bold">
+            <span className="rounded-full bg-beneficio px-2 py-1">Aberto</span>
+            {loja.tempo_estimado_min && <span className="rounded-full bg-neutral-100 px-2 py-1">{loja.tempo_estimado_min} min</span>}
+            <span className={`rounded-full px-2 py-1 ${Number(loja.taxa_entrega) > 0 ? "bg-neutral-100" : "bg-beneficio"}`}>
+              {Number(loja.taxa_entrega) > 0
+                ? `Entrega ${Number(loja.taxa_entrega).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+                : "Entrega Grátis"}
+            </span>
+          </p>
+        </div>
       </header>
       {error ? (
         <p className="py-16 text-center">Não foi possível carregar o cardápio. Tente novamente.</p>

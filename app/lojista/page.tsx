@@ -32,10 +32,12 @@ export default async function Lojista({ searchParams }: { searchParams: Promise<
 
   return (
     <main className="mx-auto max-w-md px-4 pb-10">
-      <header className="-mx-4 mb-6 rounded-b-3xl bg-orange-600 px-5 py-5 text-white">
-        <Link href="/" className="text-sm text-orange-100">← Vitrine</Link>
-        <h1 className="text-2xl font-black">Painel do Lojista</h1>
-        <p className="text-orange-100">0% de comissão sobre suas vendas</p>
+      <header className="-mx-4 mb-6 border-b-4 border-ouro px-5 py-4">
+        <Link href="/" className="text-sm text-neutral-500">← Vitrine</Link>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-offfood.png" alt="OffFood" className="mx-auto h-20 w-auto" />
+        <h1 className="text-center text-xl font-black">Painel do Lojista</h1>
+        <p className="text-center text-sm text-neutral-500">0% de comissão sobre suas vendas</p>
       </header>
       {conteudo}
     </main>
