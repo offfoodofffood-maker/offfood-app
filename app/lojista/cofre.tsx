@@ -50,7 +50,7 @@ export default function Cofre({ lojaId }: { lojaId: string }) {
         {lista.map((i, n) => (
           <li key={n} className="flex justify-between rounded-xl border border-neutral-200 bg-white p-3 text-sm">
             <span>{i.nome}</span>
-            <span>{i.resgatada_em ? "Resgatada" : i.status === "ativa" ? "Disponível" : i.status === "pendente" ? "Aguardando aprovação" : "Suspensa"}</span>
+            <span>{i.resgatada_em ? "Resgatada" : i.status === "ativa" ? "Disponível" : i.status === "pendente" ? "Aguardando aprovação" : i.status === "reprovada" ? "Reprovada" : "Suspensa"}</span>
           </li>
         ))}
       </ul>

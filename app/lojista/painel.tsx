@@ -8,7 +8,7 @@ export type MinhaLoja = {
   id: string;
   nome: string;
   segmento: string;
-  status: "pendente" | "ativa" | "suspensa";
+  status: "pendente" | "ativa" | "suspensa" | "reprovada";
   aberta: boolean;
   saldo_creditos: number;
   fundador: boolean;
@@ -17,7 +17,7 @@ export type MinhaLoja = {
   codigo_indicacao: string;
 };
 
-const STATUS = { pendente: "Aguardando aprovação", ativa: "Aprovada", suspensa: "Suspensa" };
+const STATUS = { pendente: "Aguardando aprovação", ativa: "Aprovada", suspensa: "Suspensa", reprovada: "Cadastro reprovado" };
 const cartao = "rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm";
 
 function somarMeses(data: string, meses: number) {
