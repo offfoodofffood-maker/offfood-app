@@ -36,6 +36,8 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
   const [obs, setObs] = useState("");
   const [pronto, setPronto] = useState(false);
   const [endereco, setEndereco] = useState("");
+  const [verSacola, setVerSacola] = useState(false);
+  useEffect(() => setVerSacola(window.location.hash === "#carrinho"), []);
   const unidades = itens.reduce((s, i) => s + i.quantidade, 0);
 
   // Guarda a sacola enquanto a aba estiver aberta.
@@ -117,12 +119,15 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
           }),
         });
         const d = await r.json();
+        if (r.ok && d.pedido) localStorage.setItem("offfood-pedido", d.pedido);
         if (r.ok && d.url) {
           window.location.assign(d.url); // checkout do Mercado Pago
           return;
         }
         if (r.ok) {
           setPix(d);
+          setVerSacola(false);
+          setTimeout(() => document.querySelector("section[role=status]")?.scrollIntoView(), 100);
           setSituacao(undefined);
           setCopiado(false);
           setItens([]);
@@ -149,6 +154,7 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
     setEnviando(false);
     if (error) return setErro(error.code === "P0001" ? error.message : "Não foi possível enviar. Tente novamente.");
     setPedido(String(data));
+    setVerSacola(false);
     setItens([]);
   }
 
@@ -199,9 +205,9 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
       )}
 
       {itens.length > 0 && (
-        <a href="#carrinho" className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] mt-4 block rounded-full bg-marca py-3 text-center font-bold text-white shadow-lg">
+        <button type="button" onClick={() => setVerSacola(true)} className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] mt-4 block w-full rounded-full bg-marca py-3 text-center font-bold text-white shadow-lg">
           Ver sacola ({unidades} {unidades === 1 ? "item" : "itens"}) • {reais(total)}
-        </a>
+        </button>
       )}
 
       {pedido && (
@@ -232,36 +238,47 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
         </section>
       )}
 
-      {itens.length > 0 && (
-        <section id="carrinho" className="mt-8">
-          <h2 className="text-xl font-bold">Seu carrinho</h2>
-          <ul className="divide-y divide-neutral-200">
+      {verSacola && itens.length > 0 && (
+        <section id="carrinho" className="fixed inset-0 z-30 mx-auto flex max-w-md flex-col gap-3 overflow-y-auto bg-white px-4 pb-8 pt-[max(1rem,env(safe-area-inset-top))]">
+          <div className="-order-2 flex shrink-0 items-center">
+            <button type="button" aria-label="Voltar ao cardápio" onClick={() => setVerSacola(false)} className="size-10 text-2xl">‹</button>
+            <h2 className="flex-1 pr-10 text-center text-lg font-bold">Sacola - OffFood</h2>
+          </div>
+          <ul className="shrink-0 divide-y divide-neutral-200">
             {itens.map((i, n) => (
               <li key={n} className="flex items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="font-medium">{i.produto.nome}</p>
+                  <p className="font-medium">{i.quantidade}x {i.produto.nome}</p>
                   <p className="text-sm text-neutral-500">{i.opcionais.map((o) => o.nome).join(", ")}</p>
                   {i.observacao && <p className="text-sm italic">{i.observacao}</p>}
-                  <p className="text-sm">{reais(unitario(i) * i.quantidade)}</p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <button type="button" aria-label="Diminuir" onClick={() => mudar(n, -1)} className="size-9 rounded-full border">−</button>
-                  <span>{i.quantidade}</span>
-                  <button type="button" aria-label="Aumentar" onClick={() => mudar(n, 1)} className="size-9 rounded-full border">+</button>
+                <div className="text-right">
+                  <p className="font-bold">{reais(unitario(i) * i.quantidade)}</p>
+                  <button type="button" aria-label="Diminuir" onClick={() => mudar(n, -1)} className="size-8 rounded-full border">−</button>{" "}
+                  <button type="button" aria-label="Aumentar" onClick={() => mudar(n, 1)} className="size-8 rounded-full border">+</button>
                 </div>
               </li>
             ))}
           </ul>
           <dl className="mt-3 space-y-1 border-t border-neutral-200 pt-3 text-sm">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{reais(subtotal)}</dd></div>
-            <div className="flex justify-between"><dt>Taxa de entrega</dt><dd>{taxa > 0 ? reais(taxa) : "Grátis"}</dd></div>
+            <div className="flex justify-between"><dt>Taxa de entrega</dt><dd className={taxa > 0 ? "" : "font-semibold text-beneficio"}>{taxa > 0 ? reais(taxa) : "R$ 0,00 (Grátis)"}</dd></div>
             {tempo && <div className="flex justify-between"><dt>Tempo estimado</dt><dd>{tempo} min</dd></div>}
-            <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd>{reais(total)}</dd></div>
+            <div className="flex justify-between text-base font-bold"><dt>Total a pagar</dt><dd>{reais(total)}</dd></div>
           </dl>
-          <form onSubmit={enviar} className="mt-3 space-y-3">
+          <form onSubmit={enviar} className="contents">
             <input name="nome" required minLength={2} placeholder="Seu nome" aria-label="Seu nome" className={campo} />
             <input name="whatsapp" required type="tel" minLength={10} placeholder="WhatsApp com DDD" aria-label="WhatsApp com DDD" className={campo} />
-            <input key={endereco} defaultValue={endereco} name="endereco" required minLength={5} placeholder="Endereço completo e bairro" aria-label="Endereço completo e bairro" className={campo} />
+            <label className="-order-1 flex items-center gap-3 rounded-2xl border border-neutral-200 p-3 text-xs">
+              <span aria-hidden className="text-2xl text-marca">📍</span>
+              <span className="flex-1">Entregar em:
+                <input key={endereco} defaultValue={endereco} name="endereco" required minLength={5} placeholder="Rua, número e bairro" className="w-full text-sm font-bold outline-none" />
+              </span>
+            </label>
+            <div className="rounded-2xl border border-beneficio bg-green-50 p-3 text-sm">
+              <strong>💳 Pagamento Direto ao Estabelecimento</strong>
+              <p>Sem intermediários{forma !== "entrega" && " • processado pelo Mercado Pago"}</p>
+            </div>
             {formas.length > 0 ? (
               <fieldset className="space-y-2 text-sm">
                 <legend className="font-semibold">Forma de pagamento</legend>
@@ -282,8 +299,8 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
               {forma === "entrega" && "Pagamento na entrega. "}Seus dados são enviados à loja para atender este pedido.
             </p>
             {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
-            <button disabled={enviando || formas.length === 0} className="w-full rounded-full bg-green-700 py-3 font-bold text-white disabled:opacity-60">
-              {enviando ? "Enviando..." : `${forma === "cartao" ? "Pagar com cartão" : "Enviar pedido"} · ${reais(total)}`}
+            <button disabled={enviando || formas.length === 0} className="w-full shrink-0 rounded-2xl bg-marca py-4 font-bold text-white disabled:opacity-60">
+              {enviando ? "Enviando..." : `Confirmar e Enviar Pedido (${reais(total)})`}
             </button>
           </form>
         </section>

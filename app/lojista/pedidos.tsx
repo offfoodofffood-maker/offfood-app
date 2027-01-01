@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { beneficio, type MinhaLoja } from "./painel";
 
 type Pedido = {
   id: string; cliente_nome: string; cliente_whatsapp: string; endereco: string; pagamento: string;
@@ -12,7 +13,7 @@ type Pedido = {
 };
 
 const NOME: Record<string, string> = {
-  pendente: "Novo", confirmado: "Aceito", em_preparo: "Em preparo", saiu_entrega: "Saiu para entrega",
+  pendente: "Aguardando Aceitação", confirmado: "Aceito", em_preparo: "Em preparo", saiu_entrega: "Em entrega",
   entregue: "Concluído", cancelado: "Recusado", trote: "Trote",
 };
 const PROXIMO: Record<string, [string, string]> = {
@@ -22,7 +23,8 @@ const PROXIMO: Record<string, [string, string]> = {
 };
 const botao = "rounded-full px-4 py-2 text-sm font-semibold";
 
-export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar: (n: number) => void }) {
+export default function Pedidos({ loja, visivel }: { loja: MinhaLoja; visivel: boolean }) {
+  const lojaId = loja.id;
   const router = useRouter();
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [erro, setErro] = useState("");
@@ -34,13 +36,12 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
       .select("*, pedido_itens(nome, quantidade, opcionais, observacao), trotes(status)")
       .eq("loja_id", lojaId)
       .order("criado_em", { ascending: false })
-      .limit(50);
+      .limit(200);
     if (error) return setErro("Não foi possível atualizar os pedidos.");
     // Pedido online (Pix ou cartão) só aparece para a loja depois de pago.
     const lista = (data as unknown as Pedido[]).filter((p) => p.pagamento === "entrega" || p.pago_em);
     setPedidos(lista);
-    aoContar(lista.filter((p) => p.status === "pendente").length);
-  }, [lojaId, aoContar]);
+  }, [lojaId]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -57,6 +58,51 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
       supabase.removeChannel(canal);
     };
   }, [lojaId, carregar]);
+
+  // Alerta sonoro a cada 10s enquanto houver pedido novo.
+  const [som, setSom] = useState(false);
+  const [dispensado, setDispensado] = useState("");
+  const audio = useRef<AudioContext | null>(null);
+  const novo = pedidos.find((p) => p.status === "pendente");
+  const alertar = novo && novo.id !== dispensado ? novo.id : "";
+
+  const tocar = useCallback(() => {
+    const ctx = (audio.current ??= new AudioContext());
+    ctx.resume().then(() => setSom(true));
+    if (ctx.state !== "running") return;
+    [0, 0.3].forEach((t) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = 880;
+      o.connect(ctx.destination);
+      o.start(ctx.currentTime + t);
+      o.stop(ctx.currentTime + t + 0.2);
+    });
+  }, []);
+
+  useEffect(() => {
+    // O navegador só libera áudio depois de um toque na página.
+    const liberar = () => {
+      (audio.current ??= new AudioContext()).resume().then(() => setSom(true));
+    };
+    window.addEventListener("pointerdown", liberar, { once: true });
+    return () => window.removeEventListener("pointerdown", liberar);
+  }, []);
+
+  useEffect(() => {
+    if (!alertar) return;
+    tocar();
+    const timer = setInterval(tocar, 10000);
+    return () => clearInterval(timer);
+  }, [alertar, som, tocar]);
+
+  const dia = (d: string | number) => new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Porto_Velho" });
+  const hoje = dia(Date.now());
+  const deHoje = pedidos.filter((p) => dia(p.criado_em) === hoje);
+  const faturamento = deHoje.filter((p) => !(["pendente", "cancelado", "trote"].includes(p.status))).reduce((s, p) => s + Number(p.total), 0);
+  const reais = (v: number) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  const ativo = (p: Pedido) => (p.status in PROXIMO || p.status === "pendente" ? 1 : 0);
+  const ilimitado = beneficio(loja)?.ilimitado;
 
   async function chamar(funcao: string, args: Record<string, string>) {
     setOcupado(true);
@@ -79,10 +125,32 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
   }
 
   return (
-    <section className="space-y-3">
+    <>
+      {alertar && novo && (
+        <div role="alert" className="mt-3 rounded-2xl border-2 border-ouro bg-marca p-4 text-white">
+          <div className="flex justify-between">
+            <strong>🚨 NOVO PEDIDO!</strong>
+            <button type="button" aria-label="Fechar alerta" onClick={() => setDispensado(novo.id)}>✕</button>
+          </div>
+          <p className="text-sm">Pedido #{novo.id.slice(0, 4)} ({reais(novo.total)})</p>
+          {som ? <p className="text-sm">🔊 Alerta sonoro ativo (a cada 10s)</p> : <button type="button" onClick={tocar} className="text-sm underline">Toque para ativar o som</button>}
+          {erro && <p className="text-sm font-bold">{erro}</p>}
+          <button type="button" disabled={ocupado} onClick={() => chamar("confirmar_pedido", { p_pedido: novo.id })} className="mt-2 rounded-lg bg-white px-4 py-2 text-sm font-bold text-marca">Confirmar Pedido</button>
+        </div>
+      )}
+    <section hidden={!visivel} className="mt-3 space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        {[["Pedidos Hoje", deHoje.length], ["Faturamento", reais(faturamento)], ["Créditos Disponíveis", ilimitado ? "Ilimitado" : loja.saldo_creditos]].map(([t, v], n) => (
+          <div key={t} className={`rounded-2xl border border-neutral-100 p-3 shadow-sm ${n === 2 ? "col-span-2" : ""}`}>
+            <p className="text-xs text-neutral-500">{t}</p>
+            <p className="text-xl font-black">{v}</p>
+          </div>
+        ))}
+      </div>
+      <h2 className="text-lg font-bold">Pedidos em Preparo</h2>
       {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
       {pedidos.length === 0 && <p className="py-10 text-center">Nenhum pedido ainda.</p>}
-      {pedidos.map((p) => {
+      {[...pedidos].sort((a, b) => ativo(b) - ativo(a)).map((p, n, todos) => {
         const trote = [p.trotes].flat()[0];
         const podeReportar =
           !trote && p.pagamento === "entrega" && p.confirmado_em && p.status !== "trote" &&
@@ -90,12 +158,13 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
         const proximo = PROXIMO[p.status];
         return (
           <article key={p.id} className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+            {!ativo(p) && (n === 0 || ativo(todos[n - 1]) === 1) && <h2 className="mb-2 text-xs font-bold uppercase text-neutral-500">Histórico</h2>}
             <p className="flex justify-between font-bold">
-              <span>#{p.id.slice(0, 8)} · {NOME[p.status]}</span>
+              <span>#{p.id.slice(0, 4)} • {p.cliente_nome}</span>
               <span>{Number(p.total).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
             </p>
-            <p className="text-sm text-neutral-500">
-              {new Date(p.criado_em).toLocaleString("pt-BR", { timeZone: "America/Porto_Velho" })}
+            <p className={`text-sm font-semibold ${p.status === "pendente" ? "text-amber-600" : p.status === "entregue" ? "text-green-700" : "text-neutral-500"}`}>
+              {NOME[p.status]} · {new Date(p.criado_em).toLocaleString("pt-BR", { timeZone: "America/Porto_Velho" })}
             </p>
             <ul className="my-2 text-sm">
               {p.pedido_itens.map((i, n) => (
@@ -134,5 +203,6 @@ export default function Pedidos({ lojaId, aoContar }: { lojaId: string; aoContar
         );
       })}
     </section>
+    </>
   );
 }

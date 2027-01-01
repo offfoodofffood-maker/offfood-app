@@ -26,7 +26,7 @@ function somarMeses(data: string, meses: number) {
   return d;
 }
 
-function beneficio(loja: MinhaLoja) {
+export function beneficio(loja: MinhaLoja) {
   if (!loja.fundador) return null;
   if (!loja.ativada_em) return { ilimitado: false, texto: "Seus benefícios começam quando a loja for aprovada." };
   const agora = new Date();
