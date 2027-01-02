@@ -6,6 +6,7 @@ import Cardapio from "./cardapio";
 import Cofre from "./cofre";
 import Loja from "./loja";
 import Topo from "./topo";
+import Economia from "./economia";
 import type { MinhaLoja } from "./painel";
 
 const ABAS = [["Pedidos", "📋"], ["Cardápio", "🍴"], ["Créditos", "📊"], ["Configurações", "⚙️"]];
@@ -19,6 +20,7 @@ export default function Abas({ loja, children }: { loja: MinhaLoja; children: Re
   return (
     <>
       <Topo loja={loja} />
+      {loja.fundador && <Economia lojaId={loja.id} />}
       {/* Sempre montado para receber pedidos e tocar o alerta em qualquer aba */}
       <Pedidos loja={loja} visivel={aba === "Pedidos"} />
       <div className="mt-3 space-y-3">

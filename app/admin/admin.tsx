@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Fotos from "./fotos";
+import { linkWhatsApp, noAviso, type ResumoFundador } from "@/lib/fundadores";
 
 type Loja = {
   id: string; nome: string; segmento: string; bairro: string | null; whatsapp: string; status: string;
@@ -20,6 +21,7 @@ const botao = "rounded-full border px-4 py-2 font-semibold disabled:opacity-50";
 export default function Admin() {
   const [lojas, setLojas] = useState<Loja[]>([]);
   const [trotes, setTrotes] = useState<Trote[]>([]);
+  const [resumos, setResumos] = useState<ResumoFundador[]>([]);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
@@ -34,6 +36,9 @@ export default function Admin() {
     if (l.error || t.error) return setErro("Não foi possível carregar os dados.");
     setLojas(l.data as Loja[]);
     setTrotes(t.data as unknown as Trote[]);
+    const r = await db.rpc("resumo_fundadores");
+    if (r.error) setErro("Não foi possível carregar os avisos de fundadores.");
+    else setResumos(r.data as ResumoFundador[]);
   }, []);
 
   useEffect(() => { carregar(); }, [carregar]);
@@ -55,6 +60,7 @@ export default function Admin() {
   }
 
   function cartaoLoja(l: Loja) {
+    const aviso = resumos.find((r) => r.loja_id === l.id && noAviso(r));
     return (
       <article key={l.id} className={cartao}>
         <p className="font-bold">{l.nome}{l.fundador && " ⭐"}</p>
@@ -64,6 +70,12 @@ export default function Admin() {
           {l.pausada_ate && ` · pausada até ${l.pausada_ate.split("-").reverse().join("/")}`}
           {l.motivo_status && ` · ${l.motivo_status}`}
         </p>
+        {aviso && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-900">Mês 6 - Aviso 30 dias</span>
+            <a href={linkWhatsApp(aviso)} target="_blank" rel="noreferrer" className={`${botao} bg-green-700 text-white`}>Enviar Aviso no WhatsApp</a>
+          </div>
+        )}
         <div className="mt-2 flex flex-wrap gap-2">
           {l.status !== "ativa" && (
             <button disabled={ocupado} onClick={() => status(l.id, "ativa")} className={`${botao} bg-green-700 text-white`}>
