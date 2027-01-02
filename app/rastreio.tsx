@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export type DadosRastreio = {
-  link?: string | null; ativo?: boolean; lat?: number | null; lng?: number | null; endereco?: string;
+  status?: string; link?: string | null; ativo?: boolean; lat?: number | null; lng?: number | null; endereco?: string;
 };
 
 // Leaflet vem de CDN (versão fixa), sem nova dependência no projeto.
@@ -82,10 +82,11 @@ function Mapa({ lat, lng, endereco }: { lat: number; lng: number; endereco?: str
   return <div ref={caixa} className="relative z-0 h-64 w-full overflow-hidden rounded-xl" />;
 }
 
-export default function Rastreio({ link, ativo, lat, lng, endereco }: DadosRastreio) {
+export default function Rastreio({ status, link, ativo, lat, lng, endereco }: DadosRastreio) {
   return (
     <>
-      {link && (
+      {/* O link só aparece depois que o pedido realmente saiu. */}
+      {status === "saiu_entrega" && link && (
         <div className="mt-2 rounded-2xl border-2 border-orange-500 bg-orange-50 p-3 text-center">
           <p className="mb-2 font-bold">🏍️ Entrega pela Juma Entregas</p>
           <a href={link} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-orange-600 px-5 py-3 text-sm font-bold text-white">

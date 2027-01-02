@@ -13,11 +13,13 @@ export default function Entrega({ pedido }: Props) {
   const [link, setLink] = useState(pedido.link_rastreio_externo ?? "");
   const [gps, setGps] = useState("");
   const [msg, setMsg] = useState("");
+  const [chamou, setChamou] = useState(false);
 
   if (pedido.tipo_entrega === "juma") {
     if (!["em_preparo", "saiu_entrega"].includes(pedido.status)) return null;
 
     function chamarJuma() {
+      setChamou(true);
       navigator.clipboard.writeText(`${pedido.endereco}, Porto Velho - RO`).then(
         () => setMsg("Endereço copiado. Cole no site da Juma."),
         () => setMsg("Não foi possível copiar. Copie o endereço do pedido."),
@@ -27,17 +29,24 @@ export default function Entrega({ pedido }: Props) {
 
     async function salvar() {
       const { error } = await createClient().rpc("definir_rastreio_juma", { p_pedido: pedido.id, p_link: link.trim() });
-      setMsg(!error ? "Link salvo. O cliente já pode acompanhar." : error.code === "P0001" ? error.message : "Não foi possível salvar.");
+      setMsg(!error ? "Link salvo. O cliente verá quando o pedido sair para entrega." : error.code === "P0001" ? error.message : "Não foi possível salvar.");
     }
 
     return (
       <div className="mt-3 space-y-2 rounded-xl border border-orange-300 bg-orange-50 p-3">
-        <button type="button" onClick={chamarJuma} className={`${botao} bg-orange-600 text-white`}>Chamar Juma Entregas</button>
-        <div className="flex gap-2">
-          <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Cole o link de rastreio da Juma"
-            aria-label="Link de rastreio da Juma" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" />
-          <button type="button" onClick={salvar} className={`${botao} border bg-white`}>Salvar</button>
-        </div>
+        {pedido.status === "em_preparo" && (
+          <>
+            <button type="button" onClick={chamarJuma} className={`${botao} bg-orange-600 text-white`}>Chamar Juma Entregas</button>
+            <p className="text-xs text-neutral-600">Toque em &quot;Saiu para entrega&quot; só quando o motoboy coletar o pacote.</p>
+          </>
+        )}
+        {(chamou || pedido.link_rastreio_externo || pedido.status === "saiu_entrega") && (
+          <div className="flex gap-2">
+            <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Cole o link de rastreio da Juma"
+              aria-label="Link de rastreio da Juma" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" />
+            <button type="button" onClick={salvar} className={`${botao} border bg-white`}>Salvar</button>
+          </div>
+        )}
         {msg && <p role="status" className="text-sm">{msg}</p>}
       </div>
     );

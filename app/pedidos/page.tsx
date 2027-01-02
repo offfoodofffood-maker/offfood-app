@@ -75,7 +75,7 @@ export default function Pedidos() {
             {new Date(p.criado_em).toLocaleString("pt-BR", { timeZone: "America/Porto_Velho", dateStyle: "short", timeStyle: "short" })}
           </p>
           {["confirmado", "em_preparo", "saiu_entrega"].includes(p.status) && (
-            <Rastreio link={p.link} ativo={p.ativo} lat={p.lat} lng={p.lng} endereco={p.endereco} />
+            <Rastreio status={p.status} link={p.link} ativo={p.ativo} lat={p.lat} lng={p.lng} endereco={p.endereco} />
           )}
         </article>
       ))}
