@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { beneficio, type MinhaLoja } from "./painel";
+import Entrega from "./entrega";
 
 type Pedido = {
   id: string; cliente_nome: string; cliente_whatsapp: string; endereco: string; pagamento: string;
   status: string; total: number; criado_em: string; confirmado_em: string | null; pago_em: string | null;
   observacao: string | null;
+  tipo_entrega: string; link_rastreio_externo: string | null; rastreamento_ativo: boolean;
   pedido_itens: { nome: string; quantidade: number; opcionais: { nome: string }[]; observacao: string | null }[];
   trotes: { status: string } | { status: string }[] | null;
 };
@@ -192,6 +194,7 @@ export default function Pedidos({ loja, visivel }: { loja: MinhaLoja; visivel: b
             <a className="text-sm underline" target="_blank" rel="noreferrer" href={`https://wa.me/55${p.cliente_whatsapp.replace(/^55(?=\d{10,11}$)/, "")}`}>
               WhatsApp do cliente
             </a>
+            <Entrega pedido={p} />
             <div className="mt-3 flex flex-wrap gap-2">
               {p.status === "pendente" && (p.pagamento === "entrega" || p.pago_em) && (
                 <button disabled={ocupado} onClick={() => chamar("confirmar_pedido", { p_pedido: p.id })} className={`${botao} bg-green-700 text-white`}>Aceitar</button>

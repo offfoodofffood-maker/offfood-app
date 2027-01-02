@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import ContaCliente, { useCliente } from "../conta-cliente";
+import Rastreio, { RastreioPorId } from "../rastreio";
 
 type Pedido = {
   id: string; status: string; pagamento: string; total: number; criado_em: string; pago: boolean; loja: string;
   itens: { nome: string; quantidade: number }[] | null;
+  endereco: string; link: string | null; ativo: boolean; lat: number | null; lng: number | null;
 };
 
 const STATUS: Record<string, string> = {
@@ -23,17 +25,23 @@ export default function Pedidos() {
 
   useEffect(() => { setUltimo(localStorage.getItem("offfood-pedido") ?? ""); }, []);
 
-  // Atualiza o status a cada 5 segundos.
+  // Realtime avisa na hora; a consulta a cada 5 segundos fica de reserva.
   useEffect(() => {
     if (!logado) return;
+    const supabase = createClient();
     async function buscar() {
-      const { data, error } = await createClient().rpc("meus_pedidos");
+      const { data, error } = await supabase.rpc("meus_pedidos");
       setErro(error ? "Não foi possível atualizar os pedidos." : "");
       if (!error) setPedidos(data as Pedido[]);
     }
+    const canal = supabase.channel("meus-pedidos").on("postgres_changes", { event: "UPDATE", schema: "public", table: "pedidos" }, () => buscar());
+    supabase.realtime.setAuth().then(() => canal.subscribe());
     buscar();
     const timer = setInterval(buscar, 5000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      supabase.removeChannel(canal);
+    };
   }, [logado]);
 
   async function sair() {
@@ -66,8 +74,12 @@ export default function Pedidos() {
             {Number(p.total).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} ·{" "}
             {new Date(p.criado_em).toLocaleString("pt-BR", { timeZone: "America/Porto_Velho", dateStyle: "short", timeStyle: "short" })}
           </p>
+          {["confirmado", "em_preparo", "saiu_entrega"].includes(p.status) && (
+            <Rastreio link={p.link} ativo={p.ativo} lat={p.lat} lng={p.lng} endereco={p.endereco} />
+          )}
         </article>
       ))}
+      {ultimo && !pedidos?.some((p) => p.id === ultimo) && <RastreioPorId id={ultimo} />}
       {ultimo && (
         <Link href={`/pedido/${ultimo}`} className="block text-center text-sm underline">Ver último pagamento online feito neste aparelho</Link>
       )}

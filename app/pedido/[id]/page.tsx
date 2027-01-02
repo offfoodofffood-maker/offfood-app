@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { RastreioPorId } from "../../rastreio";
 
 export default function Pedido() {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +37,7 @@ export default function Pedido() {
     <main className="mx-auto max-w-md space-y-4 px-4 py-16 text-center">
       <h1 className="text-2xl font-black">Pedido {id.slice(0, 8)}</h1>
       <p role="status">{texto}</p>
+      <RastreioPorId id={id} />
       <Link href="/" className="inline-block rounded-full bg-orange-600 px-6 py-3 font-bold text-white">Voltar às lojas</Link>
     </main>
   );
