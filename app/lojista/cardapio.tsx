@@ -2,32 +2,41 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import EnviarImagem from "../enviar-imagem";
 
 type Opcional = { id: string; nome: string; preco: number; ativo: boolean };
-type Produto = { id: string; nome: string; descricao: string | null; preco: number; ativo: boolean; opcionais: Opcional[] };
+type Produto = { id: string; nome: string; descricao: string | null; preco: number; ativo: boolean; imagem_url: string | null; opcionais: Opcional[] };
 type Tabela = "produtos" | "opcionais";
 
 const campo = "w-full rounded-xl border border-neutral-200 bg-white px-3 py-2";
 
 function Formulario({ inicial, comDescricao, rotulo, salvar }: {
-  inicial?: { nome: string; preco: number; descricao?: string | null };
+  inicial?: { nome: string; preco: number; descricao?: string | null; imagem_url?: string | null };
   comDescricao?: boolean;
   rotulo: string;
-  salvar: (v: Record<string, string | number>) => Promise<boolean>;
+  salvar: (v: Record<string, string | number | null>) => Promise<boolean>;
 }) {
+  const [versao, setVersao] = useState(0);
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    const valores: Record<string, string | number> = { nome: String(f.get("nome")).trim(), preco: Number(f.get("preco")) };
-    if (comDescricao) valores.descricao = String(f.get("descricao")).trim();
-    if ((await salvar(valores)) && !inicial) form.reset();
+    const valores: Record<string, string | number | null> = { nome: String(f.get("nome")).trim(), preco: Number(f.get("preco")) };
+    if (comDescricao) {
+      valores.descricao = String(f.get("descricao")).trim();
+      valores.imagem_url = String(f.get("imagem_url") ?? "") || null;
+    }
+    if ((await salvar(valores)) && !inicial) {
+      form.reset();
+      setVersao((v) => v + 1);
+    }
   }
   return (
     <form onSubmit={enviar} className="mt-2 space-y-2">
       <input name="nome" required defaultValue={inicial?.nome} placeholder="Nome" aria-label="Nome" className={campo} />
       {comDescricao && <input name="descricao" defaultValue={inicial?.descricao ?? ""} placeholder="Descrição" aria-label="Descrição" className={campo} />}
       <input name="preco" type="number" min="0" step="0.01" required defaultValue={inicial?.preco} placeholder="Preço (R$)" aria-label="Preço" className={campo} />
+      {comDescricao && <EnviarImagem key={versao} nome="imagem_url" rotulo="Escolher foto do prato" inicial={inicial?.imagem_url} />}
       <button className="w-full rounded-full bg-orange-600 py-2 text-sm font-bold text-white">{rotulo}</button>
     </form>
   );
@@ -40,7 +49,7 @@ export default function Cardapio({ lojaId }: { lojaId: string }) {
   const carregar = useCallback(async () => {
     const { data, error } = await createClient()
       .from("produtos")
-      .select("id, nome, descricao, preco, ativo, opcionais(id, nome, preco, ativo)")
+      .select("id, nome, descricao, preco, ativo, imagem_url, opcionais(id, nome, preco, ativo)")
       .eq("loja_id", lojaId)
       .order("nome");
     if (error) return setErro("Não foi possível carregar o cardápio.");

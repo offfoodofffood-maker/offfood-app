@@ -8,7 +8,7 @@ import Carrossel from "./carrossel";
 
 export type Loja = {
   id: string; nome: string; segmento: string; bairro: string | null; produtos: string[];
-  taxa_entrega?: number; tempo_estimado_min?: number | null;
+  taxa_entrega?: number; tempo_estimado_min?: number | null; logo_url?: string | null;
 };
 
 const limpar = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
@@ -18,12 +18,10 @@ export default function Vitrine({ lojas, demo, erro }: { lojas: Loja[]; demo: bo
   const [busca, setBusca] = useState("");
   const [segmento, setSegmento] = useState("");
   const [endereco, setEndereco] = useState("");
-  const [pedido, setPedido] = useState("");
   const termo = limpar(busca);
 
   useEffect(() => {
     setEndereco(localStorage.getItem("offfood-endereco") ?? "");
-    setPedido(localStorage.getItem("offfood-pedido") ?? "");
   }, []);
 
   const visiveis = lojas.filter(
@@ -85,7 +83,10 @@ export default function Vitrine({ lojas, demo, erro }: { lojas: Loja[]; demo: bo
       <ul className="mt-2 space-y-2">
         {visiveis.map((l) => (
           <li key={l.id} className="relative flex items-center gap-3 rounded-2xl border border-neutral-100 p-3 shadow-sm">
-            <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-neutral-100 text-4xl">{icone(l.segmento)}</span>
+            <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-neutral-100 text-3xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {l.logo_url ? <img src={l.logo_url} alt="" className="size-full object-cover" /> : icone(l.segmento)}
+            </span>
             <div className="min-w-0 flex-1">
               <h3 className="truncate font-bold">{l.nome}</h3>
               <p className="truncate text-sm text-neutral-500">
@@ -109,10 +110,11 @@ export default function Vitrine({ lojas, demo, erro }: { lojas: Loja[]; demo: bo
       <nav className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-neutral-200 bg-white pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-center text-xs sm:hidden">
         <Link href="/" className="font-bold text-marca">🏠<br />Início</Link>
         <a href="#busca" onClick={() => document.querySelector<HTMLInputElement>("#busca input")?.focus()}>🔍<br />Busca</a>
-        <Link href={pedido ? `/pedido/${pedido}` : "#lojas"}>🧾<br />Pedidos</Link>
+        <Link href="/pedidos">🧾<br />Pedidos</Link>
         <Link href="/lojista">👤<br />Lojista</Link>
       </nav>
-      <Link href="/lojista" className="mt-6 hidden text-sm underline sm:block">Sou lojista</Link>
+      <Link href="/pedidos" className="mt-6 hidden text-sm underline sm:block">Meus pedidos</Link>
+      <Link href="/lojista" className="mt-2 hidden text-sm underline sm:block">Sou lojista</Link>
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import EnviarImagem from "../enviar-imagem";
 
 type Banner = {
   id: string; titulo: string; subtitulo: string | null; imagem_url: string | null; link_destino: string | null;
@@ -42,7 +43,7 @@ export default function Banners() {
     const texto = (k: string) => String(f.get(k) ?? "").trim() || null;
     const dados = {
       titulo: texto("titulo"), subtitulo: texto("subtitulo"), link_destino: texto("link"),
-      imagem_url: texto("imagem"), cor_fundo: String(f.get("cor")), ordem: Number(f.get("ordem")) || 0,
+      imagem_url: f.get("semImagem") ? null : texto("imagem"), cor_fundo: String(f.get("cor")), ordem: Number(f.get("ordem")) || 0,
     };
     if (await executar(editando ? tabela().update(dados).eq("id", editando.id) : tabela().insert(dados), "Banner salvo.")) editar();
   }
@@ -55,7 +56,8 @@ export default function Banners() {
         <input name="titulo" required maxLength={60} placeholder="Título" aria-label="Título" defaultValue={editando?.titulo} className={campo} />
         <input name="subtitulo" maxLength={100} placeholder="Subtítulo" aria-label="Subtítulo" defaultValue={editando?.subtitulo ?? ""} className={campo} />
         <input name="link" placeholder="Link (https://... ou /loja/código)" aria-label="Link de destino" defaultValue={editando?.link_destino ?? ""} className={campo} />
-        <input name="imagem" type="url" placeholder="Endereço da imagem (opcional, https://)" aria-label="Endereço da imagem" defaultValue={editando?.imagem_url ?? ""} className={campo} />
+        <EnviarImagem nome="imagem" rotulo="Enviar imagem do banner" inicial={editando?.imagem_url} />
+        {editando?.imagem_url && <label className="flex gap-2"><input type="checkbox" name="semImagem" /> Remover a imagem atual</label>}
         <div className="flex items-center gap-4">
           <label>Cor <input name="cor" type="color" defaultValue={editando?.cor_fundo ?? "#EA1D2C"} /></label>
           <label>Ordem <input name="ordem" type="number" defaultValue={editando?.ordem ?? 0} className="w-20 rounded-lg border px-2 py-1" /></label>

@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import Fotos from "./fotos";
 
 type Loja = {
   id: string; nome: string; segmento: string; bairro: string | null; whatsapp: string; status: string;
   aberta: boolean; fundador: boolean; pausada_ate: string | null; motivo_status: string | null;
+  logo_url: string | null; capa_url: string | null;
 };
 type Trote = {
   pedido_id: string; relato: string;
@@ -84,6 +86,7 @@ export default function Admin() {
             </>
           )}
         </div>
+        <Fotos loja={l} />
       </article>
     );
   }

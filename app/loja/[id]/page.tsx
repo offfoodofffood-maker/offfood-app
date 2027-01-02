@@ -10,14 +10,14 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const { data: loja } = await supabase
     .from("vitrine_lojas_ativas")
-    .select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, pix_online, entregador_proprio")
+    .select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, pix_online, entregador_proprio, logo_url, capa_url")
     .eq("id", id)
     .maybeSingle();
   if (!loja) notFound();
 
   const { data: produtos, error } = await supabase
     .from("produtos")
-    .select("id, nome, descricao, preco, opcionais(id, nome, preco)")
+    .select("id, nome, descricao, preco, imagem_url, opcionais(id, nome, preco)")
     .eq("loja_id", id)
     .eq("ativo", true)
     .eq("opcionais.ativo", true)
@@ -26,12 +26,15 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
   return (
     <main className="mx-auto max-w-2xl px-4 pb-10">
       <header className="-mx-4">
-        <div className="h-28 border-b-4 border-ouro bg-marca px-4 pt-3">
-          <Link href="/" className="rounded-full bg-white px-3 py-1 text-sm font-semibold">← Lojas</Link>
+        <div className="relative h-28 border-b-4 border-ouro bg-marca px-4 pt-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {loja.capa_url && <img src={loja.capa_url} alt="" className="absolute inset-0 size-full object-cover" />}
+          <Link href="/" className="relative rounded-full bg-white px-3 py-1 text-sm font-semibold">← Lojas</Link>
         </div>
         <div className="px-4">
-          <span className="-mt-10 grid size-20 place-items-center rounded-2xl border-4 border-white bg-neutral-100 text-3xl font-black text-marca">
-            {loja.nome.charAt(0).toUpperCase()}
+          <span className="relative -mt-10 grid size-20 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-neutral-100 text-3xl font-black text-marca">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {loja.logo_url ? <img src={loja.logo_url} alt="" className="size-full object-cover" /> : loja.nome.charAt(0).toUpperCase()}
           </span>
           <h1 className="mt-2 text-2xl font-black">{loja.nome}</h1>
           <p className="text-sm text-neutral-500">{[loja.segmento, loja.bairro].filter(Boolean).join(" · ")}</p>

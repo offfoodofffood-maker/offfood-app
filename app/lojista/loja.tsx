@@ -4,20 +4,21 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ContaMercadoPago from "./conta-mp";
+import EnviarImagem from "../enviar-imagem";
 
 const cartao = "space-y-3 rounded-2xl border border-neutral-200 bg-white p-4";
 const campo = "w-full rounded-xl border border-neutral-200 px-3 py-2";
 
 export default function Loja({ lojaId }: { lojaId: string }) {
   const router = useRouter();
-  const [entrega, setEntrega] = useState<{ taxa_entrega: number; tempo_estimado_min: number | null; entregador_proprio: boolean }>();
+  const [entrega, setEntrega] = useState<{ taxa_entrega: number; tempo_estimado_min: number | null; entregador_proprio: boolean; logo_url: string | null; capa_url: string | null }>();
   const [pix, setPix] = useState<{ compra: string; codigo: string; imagem: string }>();
   const [msgEntrega, setMsgEntrega] = useState("");
   const [msg, setMsg] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
-    createClient().from("lojas").select("taxa_entrega, tempo_estimado_min, entregador_proprio").eq("id", lojaId).single()
+    createClient().from("lojas").select("taxa_entrega, tempo_estimado_min, entregador_proprio, logo_url, capa_url").eq("id", lojaId).single()
       .then(({ data }) => data && setEntrega(data));
   }, [lojaId]);
 
@@ -45,6 +46,13 @@ export default function Loja({ lojaId }: { lojaId: string }) {
     setMsgEntrega(error ? "Não foi possível salvar." : "Entrega atualizada.");
   }
 
+  const [msgFoto, setMsgFoto] = useState("");
+  // A foto é salva na loja assim que o envio termina.
+  async function salvarFoto(coluna: "logo_url" | "capa_url", url: string) {
+    const { error } = await createClient().from("lojas").update({ [coluna]: url }).eq("id", lojaId);
+    setMsgFoto(error ? "Não foi possível salvar a foto." : "Foto da loja atualizada.");
+  }
+
   async function comprar(quantidade: number) {
     setOcupado(true);
     setMsg("");
@@ -61,6 +69,14 @@ export default function Loja({ lojaId }: { lojaId: string }) {
 
   return (
     <section className="space-y-3">
+      {entrega && (
+        <div className={cartao}>
+          <h2 className="font-bold">Fotos da loja</h2>
+          <EnviarImagem rotulo="Enviar logotipo" inicial={entrega.logo_url} aoEnviar={(u) => salvarFoto("logo_url", u)} />
+          <EnviarImagem rotulo="Enviar capa da loja" inicial={entrega.capa_url} aoEnviar={(u) => salvarFoto("capa_url", u)} />
+          {msgFoto && <p role="status" className="text-sm">{msgFoto}</p>}
+        </div>
+      )}
       {entrega && (
         <form onSubmit={salvar} className={cartao}>
           <h2 className="font-bold">Entrega</h2>

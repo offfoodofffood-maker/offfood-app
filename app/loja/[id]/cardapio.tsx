@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import ContaCliente, { useCliente } from "../../conta-cliente";
 
 type Opcional = { id: string; nome: string; preco: number };
-export type Produto = { id: string; nome: string; descricao: string | null; preco: number; opcionais: Opcional[] };
+export type Produto = { id: string; nome: string; descricao: string | null; preco: number; imagem_url: string | null; opcionais: Opcional[] };
 type Item = { produto: Produto; opcionais: Opcional[]; quantidade: number; observacao: string };
 
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -20,6 +22,10 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
     ...(pixOnline ? [["pix", "Pix Online"], ["cartao", "Cartão de Crédito Online"]] : []),
   ];
   const [forma, setForma] = useState(entregadorProprio ? "entrega" : "pix");
+  const { cliente, logado, recarregar } = useCliente();
+  const [verConta, setVerConta] = useState(false);
+  const naEntrega = forma === "entrega";
+  const travado = naEntrega && (!cliente || cliente.bloqueado); // o banco repete a regra
   const [pix, setPix] = useState<Pix>();
   const [situacao, setSituacao] = useState<{ pago: boolean; status: string }>();
   const [copiado, setCopiado] = useState(false);
@@ -148,7 +154,7 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
       })),
       p_nome: f.get("nome"),
       p_whatsapp: String(f.get("whatsapp")).replace(/\D/g, ""),
-      p_endereco: f.get("endereco"),
+      p_endereco: `${f.get("endereco")}, ${f.get("numero")} - ${f.get("bairro")}`,
       p_pagamento: "entrega",
     });
     setEnviando(false);
@@ -170,7 +176,10 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
                 <span className="line-clamp-2 text-sm text-neutral-500">{p.descricao}</span>
                 <span className="mt-1 block font-bold">{reais(Number(p.preco))}</span>
               </span>
-              <span aria-hidden className="grid size-24 shrink-0 place-items-center rounded-2xl bg-neutral-100 text-3xl">🍽️</span>
+              <span aria-hidden className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-neutral-100 text-3xl">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {p.imagem_url ? <img src={p.imagem_url} alt="" className="size-full object-cover" /> : "🍽️"}
+              </span>
             </button>
           </li>
         ))}
@@ -212,7 +221,8 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
 
       {pedido && (
         <p role="status" className="mt-6 rounded-xl bg-green-100 p-4 text-green-900">
-          Pedido enviado! Código: <strong>{pedido.slice(0, 8)}</strong>. Aguarde a confirmação da loja.
+          Pedido enviado! Código: <strong>{pedido.slice(0, 8)}</strong>. Aguarde a confirmação da loja.{" "}
+          <Link href="/pedidos" className="font-bold underline">Acompanhar pedido</Link>
         </p>
       )}
 
@@ -267,14 +277,22 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
             <div className="flex justify-between text-base font-bold"><dt>Total a pagar</dt><dd>{reais(total)}</dd></div>
           </dl>
           <form onSubmit={enviar} className="contents">
-            <input name="nome" required minLength={2} placeholder="Seu nome" aria-label="Seu nome" className={campo} />
-            <input name="whatsapp" required type="tel" minLength={10} placeholder="WhatsApp com DDD" aria-label="WhatsApp com DDD" className={campo} />
-            <label className="-order-1 flex items-center gap-3 rounded-2xl border border-neutral-200 p-3 text-xs">
-              <span aria-hidden className="text-2xl text-marca">📍</span>
-              <span className="flex-1">Entregar em:
-                <input key={endereco} defaultValue={endereco} name="endereco" required minLength={5} placeholder="Rua, número e bairro" className="w-full text-sm font-bold outline-none" />
-              </span>
-            </label>
+            <input key={`n-${cliente?.nome}`} defaultValue={cliente?.nome} name="nome" required minLength={2} placeholder="Seu nome" aria-label="Seu nome" className={campo} />
+            <input key={`w-${cliente?.whatsapp}`} defaultValue={cliente?.whatsapp} name="whatsapp" required type="tel" minLength={10} placeholder="WhatsApp com DDD" aria-label="WhatsApp com DDD" className={campo} />
+            <div className="-order-1 space-y-2">
+              <label className="flex items-center gap-3 rounded-2xl border border-neutral-200 p-3 text-xs">
+                <span aria-hidden className="text-2xl text-marca">📍</span>
+                <span className="flex-1">Entregar em:
+                  <input key={endereco} defaultValue={endereco} name="endereco" required minLength={5} placeholder={naEntrega ? "Rua ou avenida" : "Rua, número e bairro"} className="w-full text-sm font-bold outline-none" />
+                </span>
+              </label>
+              {naEntrega && (
+                <div className="flex gap-2">
+                  <input name="numero" required placeholder="Número" aria-label="Número" className={`${campo} max-w-28`} />
+                  <input name="bairro" required minLength={2} placeholder="Bairro" aria-label="Bairro" className={campo} />
+                </div>
+              )}
+            </div>
             <div className="rounded-2xl border border-beneficio bg-green-50 p-3 text-sm">
               <strong>💳 Pagamento Direto ao Estabelecimento</strong>
               <p>Sem intermediários{forma !== "entrega" && " • processado pelo Mercado Pago"}</p>
@@ -292,6 +310,16 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
             ) : (
               <p className="text-sm text-red-700">Esta loja não está recebendo pedidos agora.</p>
             )}
+            {naEntrega && cliente === null && (
+              <button type="button" onClick={() => setVerConta(true)} className="w-full shrink-0 rounded-2xl border border-marca py-3 font-bold text-marca">
+                Entrar ou criar conta (CPF) para pagar na entrega
+              </button>
+            )}
+            {naEntrega && cliente && (
+              <p role="status" className={`text-sm ${cliente.bloqueado ? "text-red-700" : "text-neutral-500"}`}>
+                {cliente.bloqueado ? "Pagamento na entrega bloqueado para esta conta por trote confirmado." : `Conta verificada: CPF com final ${cliente.cpf_final}.`}
+              </p>
+            )}
             {forma === "pix" && (
               <input name="email" type="email" required placeholder="Seu e-mail (exigido pelo Mercado Pago)" aria-label="Seu e-mail" className={campo} />
             )}
@@ -299,10 +327,19 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
               {forma === "entrega" && "Pagamento na entrega. "}Seus dados são enviados à loja para atender este pedido.
             </p>
             {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
-            <button disabled={enviando || formas.length === 0} className="w-full shrink-0 rounded-2xl bg-marca py-4 font-bold text-white disabled:opacity-60">
+            <button disabled={enviando || travado || formas.length === 0} className="w-full shrink-0 rounded-2xl bg-marca py-4 font-bold text-white disabled:opacity-60">
               {enviando ? "Enviando..." : `Confirmar e Enviar Pedido (${reais(total)})`}
             </button>
           </form>
+          {verConta && (
+            <div role="dialog" aria-modal="true" aria-label="Conta de cliente" className="fixed inset-0 z-40 overflow-y-auto bg-white px-4 py-6">
+              <div className="mx-auto max-w-md space-y-3">
+                <button type="button" onClick={() => setVerConta(false)} className="text-sm underline">← Voltar à sacola</button>
+                <h2 className="text-xl font-bold">Conta de cliente</h2>
+                <ContaCliente logado={logado} aoEntrar={async () => { await recarregar(); setVerConta(false); }} />
+              </div>
+            </div>
+          )}
         </section>
       )}
     </>
