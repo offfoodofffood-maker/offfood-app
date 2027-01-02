@@ -5,26 +5,27 @@ import { createClient } from "@/lib/supabase/client";
 import EnviarImagem from "../enviar-imagem";
 
 type Opcional = { id: string; nome: string; preco: number; ativo: boolean };
-type Produto = { id: string; nome: string; descricao: string | null; preco: number; ativo: boolean; imagem_url: string | null; opcionais: Opcional[] };
+type Produto = { id: string; nome: string; descricao: string | null; preco: number; ativo: boolean; imagem_url: string | null; preco_balcao: boolean; opcionais: Opcional[] };
 type Tabela = "produtos" | "opcionais";
 
 const campo = "w-full rounded-xl border border-neutral-200 bg-white px-3 py-2";
 
 function Formulario({ inicial, comDescricao, rotulo, salvar }: {
-  inicial?: { nome: string; preco: number; descricao?: string | null; imagem_url?: string | null };
+  inicial?: { nome: string; preco: number; descricao?: string | null; imagem_url?: string | null; preco_balcao?: boolean };
   comDescricao?: boolean;
   rotulo: string;
-  salvar: (v: Record<string, string | number | null>) => Promise<boolean>;
+  salvar: (v: Record<string, string | number | boolean | null>) => Promise<boolean>;
 }) {
   const [versao, setVersao] = useState(0);
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    const valores: Record<string, string | number | null> = { nome: String(f.get("nome")).trim(), preco: Number(f.get("preco")) };
+    const valores: Record<string, string | number | boolean | null> = { nome: String(f.get("nome")).trim(), preco: Number(f.get("preco")) };
     if (comDescricao) {
       valores.descricao = String(f.get("descricao")).trim();
       valores.imagem_url = String(f.get("imagem_url") ?? "") || null;
+      valores.preco_balcao = f.get("preco_balcao") === "on";
     }
     if ((await salvar(valores)) && !inicial) {
       form.reset();
@@ -37,6 +38,12 @@ function Formulario({ inicial, comDescricao, rotulo, salvar }: {
       {comDescricao && <input name="descricao" defaultValue={inicial?.descricao ?? ""} placeholder="Descrição" aria-label="Descrição" className={campo} />}
       <input name="preco" type="number" min="0" step="0.01" required defaultValue={inicial?.preco} placeholder="Preço (R$)" aria-label="Preço" className={campo} />
       {comDescricao && <EnviarImagem key={versao} nome="imagem_url" rotulo="Escolher foto do prato" inicial={inicial?.imagem_url} />}
+      {comDescricao && (
+        <label className="flex gap-2 text-sm">
+          <input type="checkbox" name="preco_balcao" defaultChecked={inicial?.preco_balcao ?? false} className="size-5 shrink-0 accent-green-600" />
+          Manter Preço de Balcão (exibir selo verde &apos;Preço Original da Loja — Sem Taxa de App&apos;)
+        </label>
+      )}
       <button className="w-full rounded-full bg-orange-600 py-2 text-sm font-bold text-white">{rotulo}</button>
     </form>
   );
@@ -49,7 +56,7 @@ export default function Cardapio({ lojaId }: { lojaId: string }) {
   const carregar = useCallback(async () => {
     const { data, error } = await createClient()
       .from("produtos")
-      .select("id, nome, descricao, preco, ativo, imagem_url, opcionais(id, nome, preco, ativo)")
+      .select("id, nome, descricao, preco, ativo, imagem_url, preco_balcao, opcionais(id, nome, preco, ativo)")
       .eq("loja_id", lojaId)
       .order("nome");
     if (error) return setErro("Não foi possível carregar o cardápio.");

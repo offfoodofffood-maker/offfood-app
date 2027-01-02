@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Cardapio, { type Produto } from "./cardapio";
+import SeloBalcao from "../../selo-balcao";
 
 export const dynamic = "force-dynamic";
 
@@ -10,14 +11,14 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const { data: loja } = await supabase
     .from("vitrine_lojas_ativas")
-    .select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, pix_online, entregador_proprio, logo_url, capa_url")
+    .select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, pix_online, entregador_proprio, logo_url, capa_url, preco_balcao, balcao_completo")
     .eq("id", id)
     .maybeSingle();
   if (!loja) notFound();
 
   const { data: produtos, error } = await supabase
     .from("produtos")
-    .select("id, nome, descricao, preco, imagem_url, opcionais(id, nome, preco)")
+    .select("id, nome, descricao, preco, imagem_url, preco_balcao, opcionais(id, nome, preco)")
     .eq("loja_id", id)
     .eq("ativo", true)
     .eq("opcionais.ativo", true)
@@ -38,6 +39,7 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
           </span>
           <h1 className="mt-2 text-2xl font-black">{loja.nome}</h1>
           <p className="text-sm text-neutral-500">{[loja.segmento, loja.bairro].filter(Boolean).join(" · ")}</p>
+          {loja.balcao_completo && <SeloBalcao />}
           <p className="mt-2 flex flex-wrap gap-2 text-xs font-bold">
             <span className="rounded-full bg-beneficio px-2 py-1">Aberto</span>
             {loja.tempo_estimado_min && <span className="rounded-full bg-neutral-100 px-2 py-1">{loja.tempo_estimado_min} min</span>}
@@ -58,7 +60,7 @@ export default async function PaginaLoja({ params }: { params: Promise<{ id: str
           tempo={loja.tempo_estimado_min}
           pixOnline={loja.pix_online}
           entregadorProprio={loja.entregador_proprio}
-          produtos={(produtos ?? []) as unknown as Produto[]}
+          produtos={((produtos ?? []) as unknown as Produto[]).map((p) => ({ ...p, preco_balcao: loja.preco_balcao && p.preco_balcao }))}
         />
       )}
     </main>

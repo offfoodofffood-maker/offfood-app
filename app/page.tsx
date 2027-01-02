@@ -18,7 +18,7 @@ async function carregarLojas(): Promise<Loja[] | null> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return null;
   const supabase = await createClient();
   const [lojas, produtos] = await Promise.all([
-    supabase.from("vitrine_lojas_ativas").select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, logo_url").order("nome"),
+    supabase.from("vitrine_lojas_ativas").select("id, nome, segmento, bairro, taxa_entrega, tempo_estimado_min, logo_url, balcao_completo").order("nome"),
     supabase.from("produtos").select("loja_id, nome").eq("ativo", true),
   ]);
   if (lojas.error) return null;

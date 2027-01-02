@@ -11,14 +11,14 @@ const campo = "w-full rounded-xl border border-neutral-200 px-3 py-2";
 
 export default function Loja({ lojaId }: { lojaId: string }) {
   const router = useRouter();
-  const [entrega, setEntrega] = useState<{ taxa_entrega: number; tempo_estimado_min: number | null; entregador_proprio: boolean; logo_url: string | null; capa_url: string | null }>();
+  const [entrega, setEntrega] = useState<{ taxa_entrega: number; tempo_estimado_min: number | null; entregador_proprio: boolean; logo_url: string | null; capa_url: string | null; preco_balcao: boolean }>();
   const [pix, setPix] = useState<{ compra: string; codigo: string; imagem: string }>();
   const [msgEntrega, setMsgEntrega] = useState("");
   const [msg, setMsg] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
-    createClient().from("lojas").select("taxa_entrega, tempo_estimado_min, entregador_proprio, logo_url, capa_url").eq("id", lojaId).single()
+    createClient().from("lojas").select("taxa_entrega, tempo_estimado_min, entregador_proprio, logo_url, capa_url, preco_balcao").eq("id", lojaId).single()
       .then(({ data }) => data && setEntrega(data));
   }, [lojaId]);
 
@@ -51,6 +51,13 @@ export default function Loja({ lojaId }: { lojaId: string }) {
   async function salvarFoto(coluna: "logo_url" | "capa_url", url: string) {
     const { error } = await createClient().from("lojas").update({ [coluna]: url }).eq("id", lojaId);
     setMsgFoto(error ? "Não foi possível salvar a foto." : "Foto da loja atualizada.");
+  }
+
+  const [msgBalcao, setMsgBalcao] = useState("");
+  async function salvarBalcao(preco_balcao: boolean) {
+    const { error } = await createClient().from("lojas").update({ preco_balcao }).eq("id", lojaId);
+    if (!error) setEntrega((e) => e && { ...e, preco_balcao });
+    setMsgBalcao(error ? "Não foi possível salvar." : "Compromisso de preço atualizado.");
   }
 
   async function comprar(quantidade: number) {
@@ -101,6 +108,18 @@ export default function Loja({ lojaId }: { lojaId: string }) {
           <button className="w-full rounded-full bg-orange-600 py-2 font-bold text-white">Salvar entrega</button>
           {msgEntrega && <p role="status" className="text-sm">{msgEntrega}</p>}
         </form>
+      )}
+
+      {entrega && (
+        <div className={cartao}>
+          <h2 className="font-bold">Preço de Balcão</h2>
+          <label className="flex gap-2 text-sm">
+            <input type="checkbox" checked={entrega.preco_balcao} onChange={(e) => salvarBalcao(e.target.checked)} className="size-5 shrink-0 accent-green-600" />
+            Manter Preço de Balcão (exibir selo verde &apos;Preço Original da Loja — Sem Taxa de App&apos;)
+          </label>
+          <p className="text-sm text-neutral-500">Marque somente se os preços daqui forem iguais aos do cardápio físico. O selo da loja na vitrine exige todos os produtos ativos marcados.</p>
+          {msgBalcao && <p role="status" className="text-sm">{msgBalcao}</p>}
+        </div>
       )}
 
       <ContaMercadoPago />

@@ -5,10 +5,12 @@ import Link from "next/link";
 import { SEGMENTOS } from "@/lib/segmentos";
 import { LogoCabecalho } from "./logo";
 import Carrossel from "./carrossel";
+import SeloBalcao from "./selo-balcao";
 
 export type Loja = {
   id: string; nome: string; segmento: string; bairro: string | null; produtos: string[];
   taxa_entrega?: number; tempo_estimado_min?: number | null; logo_url?: string | null;
+  balcao_completo?: boolean;
 };
 
 const limpar = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
@@ -18,6 +20,7 @@ export default function Vitrine({ lojas, demo, erro }: { lojas: Loja[]; demo: bo
   const [busca, setBusca] = useState("");
   const [segmento, setSegmento] = useState("");
   const [endereco, setEndereco] = useState("");
+  const [soBalcao, setSoBalcao] = useState(false);
   const termo = limpar(busca);
 
   useEffect(() => {
@@ -27,6 +30,7 @@ export default function Vitrine({ lojas, demo, erro }: { lojas: Loja[]; demo: bo
   const visiveis = lojas.filter(
     (l) =>
       (!segmento || limpar(l.segmento) === limpar(segmento)) &&
+      (!soBalcao || l.balcao_completo) &&
       (!termo || [l.nome, ...l.produtos].some((t) => limpar(t).includes(termo))),
   );
 
@@ -49,15 +53,19 @@ export default function Vitrine({ lojas, demo, erro }: { lojas: Loja[]; demo: bo
         </label>
       </header>
 
-      <div id="busca" className="sticky top-0 z-10 -mx-4 bg-white px-4 py-2">
+      <div id="busca" className="sticky top-0 z-10 -mx-4 flex gap-2 bg-white px-4 py-2">
         <input
           type="search"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           placeholder="Buscar pratos ou restaurantes"
           aria-label="Buscar pratos ou restaurantes"
-          className="w-full rounded-full bg-neutral-100 px-5 py-3 outline-marca"
+          className="min-w-0 flex-1 rounded-full bg-neutral-100 px-5 py-3 outline-marca"
         />
+        <button type="button" aria-pressed={soBalcao} onClick={() => setSoBalcao(!soBalcao)}
+          className={`shrink-0 rounded-full border border-[#22C55E] px-3 text-xs font-bold ${soBalcao ? "bg-[#22C55E] text-neutral-900" : "bg-green-50 text-green-800"}`}>
+          🏷️ Preço de Balcão
+        </button>
       </div>
 
       <nav aria-label="Categorias" className="flex gap-3 overflow-x-auto pb-2">
@@ -100,6 +108,7 @@ export default function Vitrine({ lojas, demo, erro }: { lojas: Loja[]; demo: bo
                     : <span className="font-semibold text-beneficio">Entrega Grátis</span>}
                 </p>
               )}
+              {l.balcao_completo && <SeloBalcao />}
             </div>
             <span aria-hidden className="text-xl text-neutral-300">›</span>
             {!demo && <Link href={`/loja/${l.id}`} aria-label={`Ver cardápio de ${l.nome}`} className="absolute inset-0" />}

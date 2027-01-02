@@ -4,9 +4,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import ContaCliente, { useCliente } from "../../conta-cliente";
+import SeloBalcao from "../../selo-balcao";
 
 type Opcional = { id: string; nome: string; preco: number };
-export type Produto = { id: string; nome: string; descricao: string | null; preco: number; imagem_url: string | null; opcionais: Opcional[] };
+export type Produto = { id: string; nome: string; descricao: string | null; preco: number; imagem_url: string | null; preco_balcao: boolean; opcionais: Opcional[] };
 type Item = { produto: Produto; opcionais: Opcional[]; quantidade: number; observacao: string };
 
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -175,6 +176,7 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
                 <span className="block font-semibold">{p.nome}</span>
                 <span className="line-clamp-2 text-sm text-neutral-500">{p.descricao}</span>
                 <span className="mt-1 block font-bold">{reais(Number(p.preco))}</span>
+                {p.preco_balcao && <SeloBalcao />}
               </span>
               <span aria-hidden className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-neutral-100 text-3xl">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
