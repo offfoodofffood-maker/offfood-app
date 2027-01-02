@@ -41,6 +41,7 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
   const [aberto, setAberto] = useState<Produto>();
   const [qtd, setQtd] = useState(1);
   const [obs, setObs] = useState("");
+  const [geral, setGeral] = useState("");
   const [pronto, setPronto] = useState(false);
   const [endereco, setEndereco] = useState("");
   const [verSacola, setVerSacola] = useState(false);
@@ -118,6 +119,7 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
           body: JSON.stringify({
             loja: lojaId,
             forma,
+            observacao: geral,
             itens: itens.map((i) => ({ observacao: i.observacao, produto_id: i.produto.id, quantidade: i.quantidade, opcionais: i.opcionais.map((o) => o.id) })),
             nome: f.get("nome"),
             whatsapp: String(f.get("whatsapp")).replace(/\D/g, ""),
@@ -138,6 +140,7 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
           setSituacao(undefined);
           setCopiado(false);
           setItens([]);
+          setGeral("");
         } else setErro(d.erro);
       } catch {
         setErro("Não foi possível iniciar o pagamento. Tente novamente.");
@@ -157,12 +160,14 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
       p_whatsapp: String(f.get("whatsapp")).replace(/\D/g, ""),
       p_endereco: `${f.get("endereco")}, ${f.get("numero")} - ${f.get("bairro")}`,
       p_pagamento: "entrega",
+      p_observacao: geral,
     });
     setEnviando(false);
     if (error) return setErro(error.code === "P0001" ? error.message : "Não foi possível enviar. Tente novamente.");
     setPedido(String(data));
     setVerSacola(false);
     setItens([]);
+    setGeral("");
   }
 
   return (
@@ -202,7 +207,10 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
                 {o.nome} (+ {reais(Number(o.preco))})
               </label>
             ))}
-            <textarea value={obs} onChange={(e) => setObs(e.target.value)} maxLength={200} rows={2} placeholder="Observação (ex: sem cebola)" aria-label="Observação" className={campo} />
+            <label className="block text-sm font-semibold">Alguma observação?
+              <textarea value={obs} onChange={(e) => setObs(e.target.value)} maxLength={200} rows={3} placeholder="Ex: tirar cebola, ponto da carne, alergia..." className={`${campo} mt-1 font-normal`} />
+              <span className="text-xs font-normal text-neutral-500">Em caso de alergia grave, confirme também com a loja.</span>
+            </label>
             <div className="flex items-center gap-3">
               <button type="button" aria-label="Diminuir" onClick={() => setQtd(Math.max(1, qtd - 1))} className="size-10 rounded-full border">−</button>
               <span>{qtd}</span>
@@ -258,11 +266,15 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
           </div>
           <ul className="shrink-0 divide-y divide-neutral-200">
             {itens.map((i, n) => (
-              <li key={n} className="flex items-center justify-between gap-3 py-3">
-                <div>
+              <li key={n} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1">
                   <p className="font-medium">{i.quantidade}x {i.produto.nome}</p>
                   <p className="text-sm text-neutral-500">{i.opcionais.map((o) => o.nome).join(", ")}</p>
-                  {i.observacao && <p className="text-sm italic">{i.observacao}</p>}
+                  <label className="mt-1 block text-xs font-semibold text-neutral-600">Observação (toque para editar)
+                    <textarea value={i.observacao} maxLength={200} rows={2} placeholder="Ex: tirar cebola, alergia..."
+                      onChange={(e) => setItens((atual) => atual.map((x, m) => (m === n ? { ...x, observacao: e.target.value } : x)))}
+                      className={`mt-1 w-full rounded-lg border px-2 py-1 text-sm font-normal ${i.observacao ? "border-amber-400 bg-amber-50" : "border-neutral-200"}`} />
+                  </label>
                 </div>
                 <div className="text-right">
                   <p className="font-bold">{reais(unitario(i) * i.quantidade)}</p>
@@ -295,6 +307,9 @@ export default function Cardapio({ lojaId, produtos, taxa, tempo, pixOnline, ent
                 </div>
               )}
             </div>
+            <label className="block text-sm font-semibold">Observação geral do pedido
+              <textarea value={geral} onChange={(e) => setGeral(e.target.value)} maxLength={300} rows={2} placeholder="Ex: tocar campainha, troco para R$ 100" className={`${campo} mt-1 font-normal`} />
+            </label>
             <div className="rounded-2xl border border-beneficio bg-green-50 p-3 text-sm">
               <strong>💳 Pagamento Direto ao Estabelecimento</strong>
               <p>Sem intermediários{forma !== "entrega" && " • processado pelo Mercado Pago"}</p>

@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     p_whatsapp: b.whatsapp,
     p_endereco: b.endereco,
     p_pagamento: cartao ? "cartao" : "pix",
+    p_observacao: typeof b.observacao === "string" ? b.observacao : null,
   });
   if (error) return erro(error.code === "P0001" ? error.message : "Não foi possível criar o pedido.", 400);
 

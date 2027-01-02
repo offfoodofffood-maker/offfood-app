@@ -8,6 +8,7 @@ import { beneficio, type MinhaLoja } from "./painel";
 type Pedido = {
   id: string; cliente_nome: string; cliente_whatsapp: string; endereco: string; pagamento: string;
   status: string; total: number; criado_em: string; confirmado_em: string | null; pago_em: string | null;
+  observacao: string | null;
   pedido_itens: { nome: string; quantidade: number; opcionais: { nome: string }[]; observacao: string | null }[];
   trotes: { status: string } | { status: string }[] | null;
 };
@@ -22,6 +23,7 @@ const PROXIMO: Record<string, [string, string]> = {
   saiu_entrega: ["entregue", "Concluir"],
 };
 const botao = "rounded-full px-4 py-2 text-sm font-semibold";
+const alerta = "block break-words rounded-lg border-2 border-red-600 bg-yellow-200 px-3 py-2 text-base font-bold text-red-800";
 
 export default function Pedidos({ loja, visivel }: { loja: MinhaLoja; visivel: boolean }) {
   const lojaId = loja.id;
@@ -133,6 +135,11 @@ export default function Pedidos({ loja, visivel }: { loja: MinhaLoja; visivel: b
             <button type="button" aria-label="Fechar alerta" onClick={() => setDispensado(novo.id)}>✕</button>
           </div>
           <p className="text-sm">Pedido #{novo.id.slice(0, 4)} ({reais(novo.total)})</p>
+          {(novo.observacao || novo.pedido_itens.some((i) => i.observacao)) && (
+            <p className={`${alerta} my-2`}>
+              ⚠️ {[novo.observacao, ...novo.pedido_itens.map((i) => i.observacao && `${i.nome}: ${i.observacao}`)].filter(Boolean).join(" | ")}
+            </p>
+          )}
           {som ? <p className="text-sm">🔊 Alerta sonoro ativo (a cada 10s)</p> : <button type="button" onClick={tocar} className="text-sm underline">Toque para ativar o som</button>}
           {erro && <p className="text-sm font-bold">{erro}</p>}
           <button type="button" disabled={ocupado} onClick={() => chamar("confirmar_pedido", { p_pedido: novo.id })} className="mt-2 rounded-lg bg-white px-4 py-2 text-sm font-bold text-marca">Confirmar Pedido</button>
@@ -166,12 +173,13 @@ export default function Pedidos({ loja, visivel }: { loja: MinhaLoja; visivel: b
             <p className={`text-sm font-semibold ${p.status === "pendente" ? "text-amber-600" : p.status === "entregue" ? "text-green-700" : "text-neutral-500"}`}>
               {NOME[p.status]} · {new Date(p.criado_em).toLocaleString("pt-BR", { timeZone: "America/Porto_Velho" })}
             </p>
-            <ul className="my-2 text-sm">
+            {p.observacao && <p className={`${alerta} my-2`}>⚠️ Observação do pedido: {p.observacao}</p>}
+            <ul className="my-2 space-y-2 text-sm">
               {p.pedido_itens.map((i, n) => (
                 <li key={n}>
-                  {i.observacao && <em className="block">Obs.: {i.observacao}</em>}
                   {i.quantidade}× {i.nome}
                   {i.opcionais.length > 0 && ` (+ ${i.opcionais.map((o) => o.nome).join(", ")})`}
+                  {i.observacao && <strong className={`${alerta} mt-1`}>⚠️ {i.observacao}</strong>}
                 </li>
               ))}
             </ul>
